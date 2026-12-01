@@ -60,10 +60,9 @@ public class App extends Application {
         return new VBox(8, field("Name", name), field("Age", age),
             field("Height (inches)", height), field("Weight (lbs)", weight),
             field("Monthly income ($)", income), field("Savings ($)", savings),
-            field("Total debt ($)", debt), field("Monthly expenses ($)", expenses), field("Housing included ($)", rent), new HBox(12, new Label("Skin tone"), skin));
+            field("Total debt ($)", debt), field("Total expenses ($)", expenses), field("Housing included ($)", rent), new HBox(12, new Label("Skin tone"), skin));
     }
     private void edit(boolean settings) {
-        if(!settings && !completed.isEmpty()){ Alert a=new Alert(Alert.AlertType.INFORMATION);style(a);a.setContentText("Undo completed decisions before editing the base profile. Use Simulate to explore changes.");a.showAndWait();return;}
         TextField[] fields = settings ? new TextField[]{housePrice,houseRate,carPrice,carRate,weddingBudget,childBudget}
             : new TextField[]{name,age,height,weight,income,savings,debt,expenses,rent};
         String[] previous = new String[fields.length];
@@ -72,6 +71,7 @@ public class App extends Application {
         Dialog<ButtonType> dialog=new Dialog<>(); style(dialog);
         dialog.setTitle(settings ? "QUEST SETTINGS" : "EDIT PLAYER");
         VBox content=settings ? new VBox(8, field("House price ($)",housePrice),field("Mortgage rate (%)",houseRate),field("Car price ($)",carPrice),field("Car loan rate (%)",carRate),field("Wedding budget ($)",weddingBudget),field("Annual child cost ($)",childBudget)) : profileFields();
+        if(!settings && !completed.isEmpty()) { Label note=new Label("Edit current totals, including completed goal costs. Income and savings can change freely."); note.setWrapText(true); note.setMaxWidth(420); content.getChildren().add(note); }
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
         if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK || !updateDashboard()) {
@@ -199,15 +199,21 @@ public class App extends Application {
     private final java.util.LinkedHashMap<String, AffordabilityCalculator.Goal> completed = new java.util.LinkedHashMap<>();
     private final java.util.ArrayDeque<Decision> history = new java.util.ArrayDeque<>();
     private static class Decision {
-        final String title; final ExpenseProfile before;
-        Decision(String title, ExpenseProfile before) { this.title=title; this.before=before; }
+        final String title; final ExpenseProfile before, after;
+        Decision(String title, ExpenseProfile before, ExpenseProfile after) { this.title=title; this.before=before; this.after=after; }
     }
     private User readUser() {
         int a=Integer.parseInt(age.getText());
         if(a<20 || name.getText().trim().isEmpty() || number(height)<=0 || number(weight)<=0) throw new IllegalArgumentException("Enter a valid adult profile.");
         return new User(name.getText(),a,"Male",number(weight),number(height));
     }
-    private ExpenseProfile budget() { return new ExpenseProfile(number(income),number(expenses),number(savings),number(debt),number(rent)); }
+    private ExpenseProfile budget() {
+        ExpenseProfile b=new ExpenseProfile(number(income),number(expenses),Double.parseDouble(savings.getText()),number(debt),number(rent));
+        double committed=0, principal=0, housing=0;
+        for(AffordabilityCalculator.Goal g:completed.values()) { committed+=g.payment+g.running; principal+=g.principal; if(g.replacesHousing)housing=g.payment+g.running; }
+        if(b.expenses+0.01<committed || b.debt+0.01<principal || b.housing+0.01<housing) throw new IllegalArgumentException("Totals must include completed goal costs and debt. Undo a goal to remove its costs.");
+        return b;
+    }
     private int gameScore(User u, ExpenseProfile b) { return engine.score(b,health.calculateHealthScore(u)); }
     private void writeBudget(ExpenseProfile b) {
         income.setText(Double.toString(b.income)); expenses.setText(Double.toString(b.expenses)); savings.setText(Double.toString(b.savings)); debt.setText(Double.toString(b.debt)); rent.setText(Double.toString(b.housing));
@@ -225,7 +231,7 @@ public class App extends Application {
         Alert a=new Alert(Alert.AlertType.INFORMATION); style(a); a.setTitle("QUESTS"); a.setHeaderText("COMPLETED QUESTS");
         a.setContentText(completed.isEmpty()?"No completed quests yet.":String.join("\n",completed.keySet()));
         ButtonType undo=new ButtonType("UNDO LAST DECISION"); if(!history.isEmpty()) a.getButtonTypes().add(undo);
-        if(a.showAndWait().orElse(ButtonType.OK)==undo && !history.isEmpty()) { Decision d=history.pop(); completed.remove(d.title);writeBudget(d.before);updateDashboard(); }
+        if(a.showAndWait().orElse(ButtonType.OK)==undo && !history.isEmpty()) { Decision d=history.pop(); completed.remove(d.title);writeBudget(engine.undo(budget(),d.before,d.after));updateDashboard(); }
     }
     private void questDialog(String title) {
         try {
@@ -234,10 +240,9 @@ public class App extends Application {
             double readiness=physical?health.calculateHealthScore(u):engine.readiness(b,g);
             ExpenseProfile after=engine.apply(b,g);
             Alert a=new Alert(Alert.AlertType.CONFIRMATION); style(a);a.setTitle(title);a.setHeaderText(title+String.format("  %.0f%%",readiness));
-            a.setContentText(physical?String.format("BMI: %.2f. Adult reference range 18.5–24.9. Not a complete health assessment.",u.calculateBMI()):String.format("Upfront: $%,.0f%nMonthly expense change: $%,.0f%nNew debt: $%,.0f%nSavings after: $%,.0f%nMonthly cash flow after: $%,.0f%nStatus score: %d → %d%nEmergency reserve target: $%,.0f%n%nIllustrative costs; readiness is not a probability.",g.upfront,after.expenses-b.expenses,g.principal,after.savings,after.cashFlow(),gameScore(u,b),gameScore(u,after),after.expenses*6));
+            a.setContentText(physical?String.format("BMI: %.2f. Adult reference range 18.5–24.9. Not a complete health assessment.",u.calculateBMI()):String.format("Upfront: $%,.0f%nMonthly expense change: $%,.0f%nNew debt: $%,.0f%nSavings after: $%,.0f%nMonthly cash flow after: $%,.0f%nStatus score: %d → %d%nEmergency reserve target: $%,.0f%n%nYou may proceed even if affordability is low. Negative savings represent a funding shortfall. Readiness is not a probability.",g.upfront,after.expenses-b.expenses,g.principal,after.savings,after.cashFlow(),gameScore(u,b),gameScore(u,after),after.expenses*6));
             ButtonType add=new ButtonType(physical?"COMPLETE GOAL":"ADD TO MY LIFE"); a.getButtonTypes().setAll(add,ButtonType.CANCEL);
-            a.getDialogPane().lookupButton(add).setDisable(b.savings<g.upfront || (physical && readiness<100));
-            if(a.showAndWait().orElse(ButtonType.CANCEL)==add && !completed.containsKey(title)) { history.push(new Decision(title,b)); completed.put(title,g);writeBudget(after);updateDashboard(); }
+            if(a.showAndWait().orElse(ButtonType.CANCEL)==add && !completed.containsKey(title)) { history.push(new Decision(title,b,after)); completed.put(title,g);writeBudget(after);updateDashboard(); }
         } catch(IllegalArgumentException ex) { message.setText(ex.getMessage()); }
     }
     private void simulateFuture() {
