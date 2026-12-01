@@ -1,0 +1,94 @@
+.root {
+    -fx-background-color: #080b09;
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 13px;
+}
+
+.label {
+    -fx-text-fill: #55ff85;
+}
+
+.panel {
+    -fx-background-color: #0d130f;
+    -fx-border-color: #376b44;
+    -fx-border-width: 1;
+    -fx-padding: 18;
+}
+
+.text-field {
+    -fx-background-color: #17221a;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #376b44;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-highlight-fill: #376b44;
+    -fx-prompt-text-fill: #91a99a;
+}
+
+.text-field:focused {
+    -fx-border-color: #55ff85;
+}
+
+.button {
+    -fx-background-color: #101c13;
+    -fx-text-fill: #55ff85;
+    -fx-border-color: #55ff85;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-font-weight: bold;
+    -fx-padding: 12;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #254b30;
+}
+
+.progress-bar {
+    -fx-pref-height: 12px;
+}
+
+.progress-bar > .track {
+    -fx-background-color: #203025;
+    -fx-background-radius: 0;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: #55cc72;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-padding: 6;
+}
+
+.scroll-pane,
+.scroll-pane > .viewport {
+    -fx-background-color: #080b09;
+}
+
+.scroll-bar {
+    -fx-background-color: #101c13;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #376b44;
+}
+
+.status-bar {
+    -fx-pref-height: 16px;
+}
+
+.status-bar > .bar {
+    -fx-background-color: #efc65a;
+}
+
+.status-bar > .track {
+    -fx-background-color: #302b19;
+}
+
+.panel:hover {
+    -fx-border-color: #55ff85;
+}
+
+.button:pressed {
+    -fx-background-color: #376b44;
+}
