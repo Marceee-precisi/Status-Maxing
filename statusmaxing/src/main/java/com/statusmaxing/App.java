@@ -21,6 +21,13 @@ public class App extends Application {
     private final TextField savings = new TextField("16500");
     private final TextField debt = new TextField("2000");
 
+    private final TextField housePrice = new TextField("400000");
+    private final TextField houseRate = new TextField("6.5");
+    private final TextField carPrice = new TextField("30000");
+    private final TextField carRate = new TextField("7");
+    private final TextField weddingBudget = new TextField("34200");
+    private final TextField childBudget = new TextField("29325");
+
     private final Label scoreLabel = new Label();
     private final Label rankLabel = new Label();
     private final Label statsLabel = new Label();
@@ -88,8 +95,24 @@ public class App extends Application {
         VBox questPanel = panel("LIFE QUESTS");
         questPanel.getChildren().add(quests);
 
+        VBox settings = panel("QUEST SETTINGS");
+
+        settings.getChildren().addAll(
+                field("House price ($)", housePrice),
+                field("Mortgage rate (%)", houseRate),
+                field("Car price ($)", carPrice),
+                field("Car loan rate (%)", carRate),
+                field("Wedding budget ($)", weddingBudget),
+                field("Annual child cost ($)", childBudget)
+        );
+
+        Button updateGoals = new Button("UPDATE QUESTS");
+        updateGoals.setMaxWidth(Double.MAX_VALUE);
+        updateGoals.setOnAction(event -> updateDashboard());
+        settings.getChildren().add(updateGoals);
+
         VBox root = new VBox(18,
-                title, subtitle, top, questPanel, message);
+                title, subtitle, top, questPanel, settings, message);
 
         root.setPadding(new Insets(25));
 
@@ -164,10 +187,10 @@ public class App extends Application {
             quests.getChildren().clear();
 
             double houseDown = loans.calculateDownPayment(
-                    400000, 20);
+                    number(housePrice), 20);
 
             double housePayment = loans.calculateMonthlyPayment(
-                    320000, 6.5, 360);
+                    loans.calculateLoanAmount(number(housePrice), 20), number(houseRate), 360);
 
             addQuest("PURCHASE A HOUSE",
                     loans.calculateSavingsProgress(saved, houseDown),
@@ -176,10 +199,10 @@ public class App extends Application {
                             houseDown, housePayment));
 
             double carDown = loans.calculateDownPayment(
-                    30000, 20);
+                    number(carPrice), 20);
 
             double carPayment = loans.calculateMonthlyPayment(
-                    24000, 7, 60);
+                    loans.calculateLoanAmount(number(carPrice), 20), number(carRate), 60);
 
             addQuest("PURCHASE A CAR",
                     loans.calculateSavingsProgress(saved, carDown),
@@ -188,12 +211,12 @@ public class App extends Application {
                             carDown, carPayment));
 
             addQuest("MARRIAGE",
-                    life.calculateWeddingReadiness(saved, 34200),
-                    "Illustrative wedding budget: $34,200");
+                    life.calculateWeddingReadiness(saved, number(weddingBudget)),
+                    String.format("Wedding budget: $%,.0f", number(weddingBudget)));
 
             addQuest("RAISE A CHILD",
-                    life.calculateChildReadiness(saved, 29325),
-                    "Illustrative annual budget: $29,325");
+                    life.calculateChildReadiness(saved, number(childBudget)),
+                    String.format("Annual child budget: $%,.0f", number(childBudget)));
 
             addQuest("BMI REFERENCE GOAL",
                     health.calculateHealthScore(user),
