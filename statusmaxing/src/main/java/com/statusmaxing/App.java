@@ -28,6 +28,8 @@ public class App extends Application {
     private final TextField weddingBudget = new TextField("34200");
     private final TextField childBudget = new TextField("29325");
 
+    private final ProgressBar statusBar = new ProgressBar();
+
     private final Label scoreLabel = new Label();
     private final Label rankLabel = new Label();
     private final Label statsLabel = new Label();
@@ -82,8 +84,16 @@ public class App extends Application {
         statsLabel.setStyle("-fx-font-size: 16px;");
         statsLabel.setWrapText(true);
 
+        PlayerAvatar avatar = new PlayerAvatar();
+
+        statusBar.setMaxWidth(Double.MAX_VALUE);
+        statusBar.getStyleClass().add("status-bar");
+
+        VBox character = new VBox(8, avatar, rankLabel);
+        character.setAlignment(Pos.CENTER);
+
         status.getChildren().addAll(
-                scoreLabel, rankLabel, statsLabel);
+                character, scoreLabel, statusBar, statsLabel);
 
         HBox top = new HBox(20, profile, status);
         HBox.setHgrow(profile, Priority.ALWAYS);
@@ -111,8 +121,16 @@ public class App extends Application {
         updateGoals.setOnAction(event -> updateDashboard());
         settings.getChildren().add(updateGoals);
 
+        Label disclaimer = new Label(
+                "Game scores only. Financial quests use savings independently. "
+                + "Loan payments exclude taxes, insurance and fees. "
+                + "BMI is not a complete health assessment.");
+
+        disclaimer.setWrapText(true);
+        disclaimer.setStyle("-fx-text-fill: #91a99a; -fx-font-size: 11px;");
+
         VBox root = new VBox(18,
-                title, subtitle, top, questPanel, settings, message);
+                title, subtitle, top, questPanel, settings, message, disclaimer);
 
         root.setPadding(new Insets(25));
 
@@ -167,17 +185,26 @@ public class App extends Application {
                     scores.computeStatusScore(user, finances)
                             + " / 1000");
 
+            statusBar.setProgress(
+                    scores.computeStatusScore(user, finances) / 1000.0);
+
             rankLabel.setText(
                     finances.evaluateFinancialStanding());
 
             statsLabel.setText(String.format(
-                    "PLAYER: %s%n%n" +
+                    "PLAYER: %s%n" +
+                    "AGE: %d%n" +
+                    "HEIGHT: %.1f in%n" +
+                    "WEIGHT: %.1f lbs%n%n" +
                     "BMI: %.2f%n%n" +
                     "NET WORTH: $%,.2f%n%n" +
                     "SAVINGS: $%,.2f%n%n" +
                     "DEBT: $%,.2f%n%n" +
                     "INCOME: $%,.2f / month",
                     user.getName(),
+                    playerAge,
+                    playerHeight,
+                    playerWeight,
                     bmi,
                     finances.calculateNetWorth(),
                     saved,
@@ -221,8 +248,10 @@ public class App extends Application {
             addQuest("BMI REFERENCE GOAL",
                     health.calculateHealthScore(user),
                     String.format(
-                            "BMI: %.2f | Reference: 18.5 - 24.9",
-                            bmi));
+                            "BMI: %.2f | Reference: 18.5 - 24.9 | Weight range: %.1f - %.1f lbs",
+                            bmi,
+                            health.calculateMinimumHealthyWeight(playerHeight),
+                            health.calculateMaximumHealthyWeight(playerHeight)));
 
             message.setText(
                     "SYSTEM ONLINE // QUESTS UPDATED");

@@ -72,3 +72,23 @@
 .scroll-bar .thumb {
     -fx-background-color: #376b44;
 }
+
+.status-bar {
+    -fx-pref-height: 16px;
+}
+
+.status-bar > .bar {
+    -fx-background-color: #efc65a;
+}
+
+.status-bar > .track {
+    -fx-background-color: #302b19;
+}
+
+.panel:hover {
+    -fx-border-color: #55ff85;
+}
+
+.button:pressed {
+    -fx-background-color: #376b44;
+}
