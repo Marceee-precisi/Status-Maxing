@@ -1,94 +1,34 @@
-.root {
-    -fx-background-color: #080b09;
-    -fx-font-family: "Monospaced";
-    -fx-font-size: 13px;
-}
+ .root,.dialog-pane { -fx-background-color:#090e0b; -fx-font-family:"System"; -fx-font-weight:bold; -fx-font-size:17px; }
+.label { -fx-text-fill:#eef5e9; }
+.game-title { -fx-font-family:"Pixelify Sans"; -fx-font-size:37px; -fx-font-weight:bold; }
+.header { -fx-padding:0 0 10 0; -fx-border-color:transparent transparent #456653 transparent; }
+.panel { -fx-background-color:#0b120e; -fx-border-color:#597c68; -fx-border-width:1.5; -fx-border-radius:15; -fx-background-radius:15; -fx-padding:12; }
+.player-panel,.quest-panel { -fx-border-color:#65b982; }
+.quest-card { -fx-background-color:#0b120e; -fx-border-color:#52705e; -fx-border-width:1.5; -fx-border-radius:11; -fx-background-radius:11; -fx-padding:10; -fx-min-height:56; -fx-cursor:hand; }
+.quest-card:hover { -fx-border-color:#59ef79; }
+.quest-title,.quest-percent { -fx-font-size:19px; -fx-font-weight:bold; }
+.section-title { -fx-font-size:26px; -fx-font-weight:bold; }
+.overall,.net-worth,.check { -fx-text-fill:#59ef79; -fx-font-weight:bold; }
+.metric,.net-worth { -fx-font-size:26px; -fx-font-weight:bold; }
+.net-tile { -fx-border-color:transparent transparent transparent #52705e; -fx-padding:0 0 0 8; }
+.muted,.rank { -fx-text-fill:#b1c8b8; -fx-font-size:16px; }
+.level-number { -fx-font-size:52px; -fx-font-weight:bold; }
+.player-name { -fx-font-size:23px; -fx-font-weight:bold; -fx-border-color:#59ef79; -fx-border-radius:9; -fx-padding:5; }
+.score { -fx-font-size:17px; }
+.glyph { -fx-fill:transparent; -fx-stroke:#dcebd9; -fx-stroke-width:2; -fx-stroke-line-cap:round; -fx-stroke-line-join:round; }
+.button { -fx-background-color:#0b120e; -fx-text-fill:#eef5e9; -fx-border-color:#62b47a; -fx-border-radius:10; -fx-background-radius:10; -fx-padding:8; -fx-cursor:hand; }
+.button:hover,.active-nav { -fx-background-color:#163e24; -fx-border-color:#59ef79; }
+.nav { -fx-border-color:transparent; }
+.active-nav { -fx-border-color:#59ef79; }
+.action { -fx-font-size:16px; -fx-min-height:76; }
+.primary { -fx-background-color:#59ef79; -fx-text-fill:#090e0b; }
+.primary .glyph { -fx-stroke:#090e0b; }
+.progress-bar { -fx-pref-height:16; }
+.progress-bar > .track { -fx-background-color:#263b2d; -fx-background-radius:8; }
+.progress-bar > .bar { -fx-background-color:#59ef79; -fx-background-radius:8; -fx-background-insets:0; -fx-padding:7; }
+.text-field,.combo-box,.combo-box .list-cell { -fx-background-color:#18271e; -fx-text-fill:#eef5e9; }
+.scroll-pane,.scroll-pane > .viewport,.dialog-pane > .header-panel { -fx-background-color:#090e0b; }
 
-.label {
-    -fx-text-fill: #55ff85;
-}
+.rank { -fx-font-size:14px; -fx-text-fill:#eef5e9; }
+.text-field,.combo-box { -fx-padding:9; -fx-background-radius:8; }
 
-.panel {
-    -fx-background-color: #0d130f;
-    -fx-border-color: #376b44;
-    -fx-border-width: 1;
-    -fx-padding: 18;
-}
-
-.text-field {
-    -fx-background-color: #17221a;
-    -fx-text-fill: #ffffff;
-    -fx-border-color: #376b44;
-    -fx-border-radius: 0;
-    -fx-background-radius: 0;
-    -fx-highlight-fill: #376b44;
-    -fx-prompt-text-fill: #91a99a;
-}
-
-.text-field:focused {
-    -fx-border-color: #55ff85;
-}
-
-.button {
-    -fx-background-color: #101c13;
-    -fx-text-fill: #55ff85;
-    -fx-border-color: #55ff85;
-    -fx-border-radius: 0;
-    -fx-background-radius: 0;
-    -fx-font-weight: bold;
-    -fx-padding: 12;
-    -fx-cursor: hand;
-}
-
-.button:hover {
-    -fx-background-color: #254b30;
-}
-
-.progress-bar {
-    -fx-pref-height: 12px;
-}
-
-.progress-bar > .track {
-    -fx-background-color: #203025;
-    -fx-background-radius: 0;
-}
-
-.progress-bar > .bar {
-    -fx-background-color: #55cc72;
-    -fx-background-radius: 0;
-    -fx-background-insets: 0;
-    -fx-padding: 6;
-}
-
-.scroll-pane,
-.scroll-pane > .viewport {
-    -fx-background-color: #080b09;
-}
-
-.scroll-bar {
-    -fx-background-color: #101c13;
-}
-
-.scroll-bar .thumb {
-    -fx-background-color: #376b44;
-}
-
-.status-bar {
-    -fx-pref-height: 16px;
-}
-
-.status-bar > .bar {
-    -fx-background-color: #efc65a;
-}
-
-.status-bar > .track {
-    -fx-background-color: #302b19;
-}
-
-.panel:hover {
-    -fx-border-color: #55ff85;
-}
-
-.button:pressed {
-    -fx-background-color: #376b44;
-}
