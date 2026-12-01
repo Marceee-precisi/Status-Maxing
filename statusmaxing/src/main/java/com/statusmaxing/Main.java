@@ -1,6 +1,13 @@
 package com.statusmaxing;
 
+/**
+ * Demonstrates the core StatusMaxing calculations.
+ */
 public class Main {
+    /**
+     * Runs the console demonstration.
+     * @param args command-line arguments
+     */
     public static void main(String[] args) {
         User user = new User("Alex", 24, "unspecified", 170, 70);
         FinancialProfile profile = new FinancialProfile(3800, 16500, 2000);

@@ -1,5 +1,8 @@
 package com.statusmaxing;
 
+/**
+ * Represents a player's personal and physical information.
+ */
 public class User {
     private String name;
     private int age;
@@ -7,6 +10,9 @@ public class User {
     private double weightLbs;
     private double heightInches;
 
+    /**
+     * Creates a player with personal information and measurements.
+     */
     public User(String name, int age, String gender, double weightLbs, double heightInches) {
         if (age < 0) {
             throw new IllegalArgumentException("Age cannot be negative.");
@@ -24,6 +30,10 @@ public class User {
         this.heightInches = heightInches;
     }
 
+    /**
+     * Calculates BMI using weight in pounds and height in inches.
+     * @return calculated body mass index
+     */
     public double calculateBMI() {
         return weightLbs * 703 / (heightInches * heightInches);
     }

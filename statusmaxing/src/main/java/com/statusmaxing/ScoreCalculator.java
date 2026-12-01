@@ -1,7 +1,16 @@
 package com.statusmaxing;
 
+/**
+ * Calculates gamified status scores and financial goal readiness.
+ */
 public class ScoreCalculator {
 
+    /**
+     * Calculates a game score between zero and one thousand.
+     * @param user player information
+     * @param fin financial profile
+     * @return calculated status score
+     */
     public int computeStatusScore(User user, FinancialProfile fin) {
         double netWorth = fin.calculateNetWorth();
         double netWorthPoints = clamp(netWorth / 50000.0, 0, 1) * 400;
@@ -32,6 +41,13 @@ public class ScoreCalculator {
         return (int) Math.round(clamp(score, 0, 1000));
     }
 
+    /**
+     * Estimates goal readiness using savings, debt, and timeline. This is a game metric, not a statistical probability.
+     * @param fin financial profile
+     * @param goal target milestone
+     * @param monthlySavingsRate monthly savings contribution
+     * @return readiness percentage
+     */
     public double calculateGoalProbability(FinancialProfile fin, GoalItem goal, double monthlySavingsRate) {
         double remaining = Math.max(0, goal.getTargetCost() - fin.getSavings());
         if (remaining == 0) {

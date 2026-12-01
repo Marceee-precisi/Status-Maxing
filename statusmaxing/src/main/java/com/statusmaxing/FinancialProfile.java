@@ -1,10 +1,16 @@
 package com.statusmaxing;
 
+/**
+ * Stores a player's income, savings, and outstanding debt.
+ */
 public class FinancialProfile {
     private double monthlyIncome;
     private double savings;
     private double totalDebt;
 
+    /**
+     * Creates a financial profile with nonnegative monetary values.
+     */
     public FinancialProfile(double monthlyIncome, double savings, double totalDebt) {
         if (monthlyIncome < 0 || savings < 0 || totalDebt < 0) {
             throw new IllegalArgumentException("Money values cannot be negative.");
@@ -14,10 +20,18 @@ public class FinancialProfile {
         this.totalDebt = totalDebt;
     }
 
+    /**
+     * Calculates savings minus outstanding debt.
+     * @return current net worth
+     */
     public double calculateNetWorth() {
         return savings - totalDebt;
     }
 
+    /**
+     * Determines the player's financial tier based on net worth.
+     * @return financial tier
+     */
     public String evaluateFinancialStanding() {
         double netWorth = calculateNetWorth();
         if (netWorth < 0) {
@@ -35,6 +49,11 @@ public class FinancialProfile {
         return "FINAL BOSS";
     }
 
+    /**
+     * Checks whether savings can cover a milestone cost.
+     * @param cost milestone cost
+     * @return true if sufficient savings are available
+     */
     public boolean canAffordMilestone(double cost) {
         if (cost < 0) {
             throw new IllegalArgumentException("Cost cannot be negative.");
