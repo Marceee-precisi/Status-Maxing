@@ -71,7 +71,11 @@ public class App extends Application {
         recalculate.setMaxWidth(Double.MAX_VALUE);
         recalculate.setOnAction(event -> updateDashboard());
 
-        profile.getChildren().add(recalculate);
+        Button simulate = new Button("SIMULATE FUTURE");
+        simulate.setMaxWidth(Double.MAX_VALUE);
+        simulate.setOnAction(event -> simulateFuture());
+
+        profile.getChildren().addAll(recalculate, simulate);
 
         VBox status = panel("PLAYER STATUS");
 
@@ -151,6 +155,110 @@ public class App extends Application {
         updateDashboard();
 
         stage.show();
+    }
+
+
+    private void simulateFuture() {
+        try {
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("StatusMaxing - Future Simulator");
+            dialog.setHeaderText("PROJECT YOUR NEXT LEVEL");
+
+            TextField months = new TextField("12");
+            TextField contribution = new TextField("1000");
+
+            VBox inputs = new VBox(12,
+                    field("Months", months),
+                    field("Monthly savings ($)", contribution));
+
+            inputs.setPadding(new Insets(15));
+
+            dialog.getDialogPane().setContent(inputs);
+            dialog.getDialogPane().getButtonTypes().addAll(
+                    ButtonType.OK, ButtonType.CANCEL);
+
+            if (dialog.showAndWait().orElse(ButtonType.CANCEL)
+                    != ButtonType.OK) {
+                return;
+            }
+
+            int timeline = Integer.parseInt(months.getText());
+
+            if (timeline <= 0) {
+                throw new IllegalArgumentException(
+                        "Timeline must be positive.");
+            }
+
+            double monthlyContribution = number(contribution);
+
+            double currentSavings = number(savings);
+            double projectedSavings =
+                    currentSavings + monthlyContribution * timeline;
+
+            if (!Double.isFinite(projectedSavings)) {
+                throw new IllegalArgumentException(
+                        "Projected savings are too large.");
+            }
+
+            User user = new User(
+                    name.getText(),
+                    Integer.parseInt(age.getText()),
+                    "Male",
+                    number(weight),
+                    number(height));
+
+            health.calculateHealthScore(user);
+
+            FinancialProfile current = new FinancialProfile(
+                    number(income), currentSavings, number(debt));
+
+            FinancialProfile projected = new FinancialProfile(
+                    number(income), projectedSavings, number(debt));
+
+            double houseTarget = loans.calculateDownPayment(
+                    number(housePrice), 20);
+
+            double carTarget = loans.calculateDownPayment(
+                    number(carPrice), 20);
+
+            String result = String.format(
+                    "TIMELINE: %d months%n%n" +
+                    "CURRENT SAVINGS: $%,.2f%n" +
+                    "PROJECTED SAVINGS: $%,.2f%n%n" +
+                    "CURRENT SCORE: %d / 1000%n" +
+                    "PROJECTED SCORE: %d / 1000%n" +
+                    "PROJECTED RANK: %s%n%n" +
+                    "HOUSE QUEST: %.1f%%%n" +
+                    "CAR QUEST: %.1f%%%n" +
+                    "MARRIAGE QUEST: %.1f%%%n" +
+                    "CHILD QUEST: %.1f%%%n%n" +
+                    "Original profile unchanged.",
+                    timeline,
+                    currentSavings,
+                    projectedSavings,
+                    scores.computeStatusScore(user, current),
+                    scores.computeStatusScore(user, projected),
+                    projected.evaluateFinancialStanding(),
+                    loans.calculateSavingsProgress(
+                            projectedSavings, houseTarget),
+                    loans.calculateSavingsProgress(
+                            projectedSavings, carTarget),
+                    life.calculateWeddingReadiness(
+                            projectedSavings, number(weddingBudget)),
+                    life.calculateChildReadiness(
+                            projectedSavings, number(childBudget)));
+
+            Alert output = new Alert(Alert.AlertType.INFORMATION);
+            output.setTitle("Simulation Results");
+            output.setHeaderText("FUTURE STATUS");
+            output.setContentText(result);
+            output.getDialogPane().setMinWidth(480);
+            output.showAndWait();
+
+        } catch (IllegalArgumentException exception) {
+            message.setText(
+                    "SIMULATION ERROR: " + exception.getMessage());
+        }
     }
 
     private void updateDashboard() {
