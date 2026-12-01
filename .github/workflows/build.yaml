@@ -25,5 +25,5 @@ jobs:
           name: reports
           path: |
             statusmaxing/target/site/jacoco
-            statusmaxing/target/site/apidocs
+            statusmaxing/target/site/reports/apidocs
           if-no-files-found: error
