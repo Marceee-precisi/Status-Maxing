@@ -1,73 +1,43 @@
 package com.statusmaxing;
-
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.*;
 import javafx.scene.paint.Color;
-
-/**
- * Draws a retro pixel-art player character.
- */
+import javafx.animation.AnimationTimer;
+/** Displays rank artwork and animated money at the highest rank. */
 public class PlayerAvatar extends Canvas {
-
-    /**
-     * Creates the player avatar.
-     */
-    public PlayerAvatar() {
-        super(180, 190);
-        draw();
-    }
-
-    private void draw() {
-        GraphicsContext g = getGraphicsContext2D();
-
-        g.setFill(Color.web("#080b09"));
-        g.fillRect(0, 0, 180, 190);
-
-        g.setStroke(Color.web("#17281b"));
-
-        for (int i = 0; i < 190; i += 15) {
-            g.strokeLine(i, 0, i, 190);
-            g.strokeLine(0, i, 180, i);
+    private final Image[] art=new Image[5];
+    private Image portrait;
+    private int rank=1;
+    private String skin="#b98258";
+    private double elapsed;
+    private final AnimationTimer rain=new AnimationTimer(){
+        private long start;
+        @Override public void handle(long now){if(start==0)start=now; elapsed=(now-start)/1e9;draw();}
+    };
+    public PlayerAvatar(){super(300,240); for(int i=0;i<5;i++)art[i]=new Image(getClass().getResourceAsStream(i==2?"/grinding.png":"/rank"+(i+1)+".png"));sceneProperty().addListener((o,a,b)->animate());draw();}
+    public static int level(String standing){switch(standing){case "BROKE NPC":return 1;case "SIDE QUEST":return 2;case "GRINDING":return 3;case "HIGH ROLLER":return 4;case "FINAL BOSS":return 5;default:throw new IllegalArgumentException("Unknown rank");}}
+    public void update(String standing,String tone){rank=level(standing);skin=tone;portrait=tinted(art[rank-1]);draw();animate();}
+    private Image tinted(Image source) {
+        if (skin.equals("#b98258")) return source;
+        int w=(int)source.getWidth(), h=(int)source.getHeight();
+        PixelReader reader=source.getPixelReader();
+        WritableImage result=new WritableImage(reader,w,h);
+        PixelWriter writer=result.getPixelWriter();
+        double factor=skin.equals("#e9bd97")?1.18:0.68;
+        for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
+            double u=x/(double)w,v=y/(double)h;
+            boolean face=rank==3 ? u>.40&&u<.63&&v>.22&&v<.48 : u>.37&&u<.60&&v>.10&&v<.34;
+            if(!face) continue;
+            Color c=reader.getColor(x,y);
+            if(c.getRed()>c.getGreen()*1.15 && c.getGreen()>c.getBlue()*1.25 && c.getRed()>.35)
+                writer.setColor(x,y,Color.color(Math.min(1,c.getRed()*factor),Math.min(1,c.getGreen()*factor),Math.min(1,c.getBlue()*factor)));
         }
-
-        g.setFill(Color.web("#203a27"));
-        g.fillOval(45, 170, 90, 12);
-
-        // Head and hair
-        block(g, "#d2a47e", 60, 25, 60, 55);
-        block(g, "#332a24", 55, 15, 70, 20);
-        block(g, "#332a24", 55, 30, 12, 20);
-        block(g, "#332a24", 108, 30, 17, 15);
-
-        // Eyes and mouth
-        block(g, "#171b18", 70, 48, 12, 6);
-        block(g, "#171b18", 99, 48, 12, 6);
-        block(g, "#936247", 82, 66, 16, 4);
-
-        // Suit
-        block(g, "#454f51", 55, 80, 70, 65);
-        block(g, "#454f51", 40, 85, 15, 50);
-        block(g, "#454f51", 125, 85, 15, 50);
-
-        // Shirt and tie
-        block(g, "#eeeeee", 77, 80, 26, 40);
-        block(g, "#3e8d58", 87, 85, 7, 30);
-
-        // Hands
-        block(g, "#d2a47e", 40, 135, 15, 12);
-        block(g, "#d2a47e", 125, 135, 15, 12);
-
-        // Trousers and shoes
-        block(g, "#343c40", 55, 145, 30, 25);
-        block(g, "#343c40", 95, 145, 30, 25);
-        block(g, "#161a1b", 48, 170, 37, 8);
-        block(g, "#161a1b", 95, 170, 37, 8);
+        return result;
     }
-
-    private void block(GraphicsContext g, String color,
-                       double x, double y,
-                       double width, double height) {
-        g.setFill(Color.web(color));
-        g.fillRect(x, y, width, height);
+    private void animate(){if(rank==5 && getScene()!=null)rain.start();else rain.stop();}
+    private void draw(){GraphicsContext g=getGraphicsContext2D();g.setImageSmoothing(false);g.setFill(Color.web("#090e0b"));g.fillRect(0,0,300,240);Image im=portrait==null?art[rank-1]:portrait;double scale=Math.max(300/im.getWidth(),240/im.getHeight());double w=im.getWidth()*scale,h=im.getHeight()*scale;g.drawImage(im,(300-w)/2,(240-h)/2,w,h);
+        if(rank==5){for(int i=0;i<10;i++){double x=8+(i*53)%275+Math.sin(elapsed*2+i)*7,y=(i*37+elapsed*(30+i*3))%270-15;g.save();g.translate(x,y);g.rotate(Math.sin(elapsed+i)*22);g.setFill(Color.web("#276e39"));g.fillRect(0,0,21,11);g.setStroke(Color.web("#a4ef86"));g.strokeRect(2,2,17,7);g.setFill(Color.web("#a4ef86"));g.fillOval(8,3,5,5);g.restore();}}
     }
 }
+

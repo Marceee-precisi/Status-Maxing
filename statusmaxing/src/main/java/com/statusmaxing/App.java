@@ -1,5 +1,4 @@
 package com.statusmaxing;
-
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -7,426 +6,313 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
-
 /**
  * Main graphical application for StatusMaxing.
  */
 public class App extends Application {
-
     private final TextField name = new TextField("Player");
     private final TextField age = new TextField("24");
     private final TextField height = new TextField("70");
     private final TextField weight = new TextField("170");
     private final TextField income = new TextField("3800");
     private final TextField savings = new TextField("16500");
+    private final TextField expenses = new TextField("2500");
+    private final TextField rent = new TextField("1200");
     private final TextField debt = new TextField("2000");
-
     private final TextField housePrice = new TextField("400000");
     private final TextField houseRate = new TextField("6.5");
     private final TextField carPrice = new TextField("30000");
     private final TextField carRate = new TextField("7");
     private final TextField weddingBudget = new TextField("34200");
     private final TextField childBudget = new TextField("29325");
-
     private final ProgressBar statusBar = new ProgressBar();
-
     private final Label scoreLabel = new Label();
     private final Label rankLabel = new Label();
+    private final Label levelNumber = new Label();
+    private final Label overall = new Label();
+    private double questTotal;
     private final Label statsLabel = new Label();
     private final Label message = new Label();
+    private final VBox quests = new VBox(7);
+    private final PlayerAvatar avatar = new PlayerAvatar();
+    private final Label playerLabel = new Label();
+    private final Label[] metrics = {new Label(),new Label(),new Label(),new Label()};
+    private final javafx.scene.shape.Arc ring = new javafx.scene.shape.Arc(90,90,76,76,90,0);
+    private javafx.animation.Timeline ringAnimation;
+    private void animateRing(double progress) {
+        if(ringAnimation!=null) ringAnimation.stop();
+        ringAnimation=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(1100),new javafx.animation.KeyValue(ring.lengthProperty(),-360*progress,javafx.animation.Interpolator.EASE_BOTH)));
+        ringAnimation.play();
+    }
+    private final ComboBox<String> skin = new ComboBox<>();
+    private Stage stage;
+    private Scene scene;
+    private VBox dashboard;
+    private String tone() {
+        return "Light".equals(skin.getValue()) ? "#e9bd97" :
+               "Dark".equals(skin.getValue()) ? "#75482f" : "#b98258";
+    }
+    private void style(Dialog<?> dialog) {
+        dialog.initOwner(stage);
+        dialog.getDialogPane().getStylesheets().add(getClass().getResource("/statusmaxing.css").toExternalForm());
+    }
+    private VBox profileFields() {
+        return new VBox(8, field("Name", name), field("Age", age),
+            field("Height (inches)", height), field("Weight (lbs)", weight),
+            field("Monthly income ($)", income), field("Savings ($)", savings),
+            field("Total debt ($)", debt), field("Monthly expenses ($)", expenses), field("Housing included ($)", rent), new HBox(12, new Label("Skin tone"), skin));
+    }
+    private void edit(boolean settings) {
+        if(!settings && !completed.isEmpty()){ Alert a=new Alert(Alert.AlertType.INFORMATION);style(a);a.setContentText("Undo completed decisions before editing the base profile. Use Simulate to explore changes.");a.showAndWait();return;}
+        TextField[] fields = settings ? new TextField[]{housePrice,houseRate,carPrice,carRate,weddingBudget,childBudget}
+            : new TextField[]{name,age,height,weight,income,savings,debt,expenses,rent};
+        String[] previous = new String[fields.length];
+        for(int i=0;i<fields.length;i++) previous[i]=fields[i].getText();
+        String previousTone=skin.getValue();
+        Dialog<ButtonType> dialog=new Dialog<>(); style(dialog);
+        dialog.setTitle(settings ? "QUEST SETTINGS" : "EDIT PLAYER");
+        VBox content=settings ? new VBox(8, field("House price ($)",housePrice),field("Mortgage rate (%)",houseRate),field("Car price ($)",carPrice),field("Car loan rate (%)",carRate),field("Wedding budget ($)",weddingBudget),field("Annual child cost ($)",childBudget)) : profileFields();
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK || !updateDashboard()) {
+            for(int i=0;i<fields.length;i++) fields[i].setText(previous[i]);
+            skin.setValue(previousTone); updateDashboard();
+            message.setText("");
+        }
+        detachFields(content);
+    }
+    private void detachFields(VBox form) {
+        for (javafx.scene.Node node : form.getChildren()) {
+            if (node instanceof HBox) ((HBox) node).getChildren().clear();
+        }
+        form.getChildren().clear();
+    }
+    private String previewRank() {
+        try { return AffordabilityCalculator.rank(gameScore(readUser(), budget())); } catch (IllegalArgumentException ex) { return "SIDE QUEST"; }
+    }
+    private void creation() {
+        for(TextField f:new TextField[]{name,age,height,weight,income,savings,debt,expenses,rent}) f.clear();
+        VBox form=profileFields(); form.getChildren().add(0,styled("PERSONAL DETAILS","muted")); form.getChildren().add(5,styled("FINANCIAL STATS","muted"));
+        PlayerAvatar preview=new PlayerAvatar();
+        preview.update("SIDE QUEST",tone());
+        skin.setOnAction(e->preview.update(previewRank(),tone()));
+        javafx.beans.value.ChangeListener<String> refresh=(o,a,b)->preview.update(previewRank(),tone());
+        for(TextField f:new TextField[]{income,savings,debt,expenses,rent}) f.textProperty().addListener(refresh);
+        Button demo=new Button("LOAD DEMO PLAYER");
+        demo.setOnAction(e->{name.setText("Player 01");age.setText("24");height.setText("70");weight.setText("170");income.setText("3800");savings.setText("16500");debt.setText("2000");expenses.setText("2500");rent.setText("1200");preview.update(previewRank(),tone());});
+        Label error=new Label(); error.setWrapText(true);
+        Button enter=new Button("START GAME  →"); enter.getStyleClass().add("primary");
+        enter.setOnAction(e->{if(updateDashboard()){skin.setOnAction(null);for(TextField f:new TextField[]{income,savings,debt,expenses,rent}) f.textProperty().removeListener(refresh);detachFields(form);scene.setRoot(dashboard);}else error.setText(message.getText());});
+        enter.setMaxWidth(Double.MAX_VALUE); demo.setMaxWidth(Double.MAX_VALUE);
+        VBox left=panel("CREATE YOUR PLAYER"); left.getChildren().addAll(form,enter,demo,error); left.setMaxWidth(560);
+        VBox right=panel("CHARACTER PREVIEW"); right.setAlignment(Pos.CENTER); right.getChildren().addAll(preview,styled("YOUR CHARACTER","section-title"));
+        HBox columns=new HBox(22,right,left); columns.setAlignment(Pos.CENTER); HBox.setHgrow(left,Priority.ALWAYS);
+        VBox root=new VBox(22,heading("STATUSMAXING"),styled("CREATE YOUR PLAYER","section-title"),columns); root.setAlignment(Pos.CENTER); root.setPadding(new Insets(28)); scene.setRoot(scroll(root));
+    }
 
-    private final VBox quests = new VBox(12);
+    private ScrollPane scroll(VBox root) { ScrollPane pane=new ScrollPane(root);pane.setFitToWidth(true);return pane; }
+    private Label heading(String text) { Label l=new Label(text);l.getStyleClass().add("game-title");return l; }
 
     private final ScoreCalculator scores = new ScoreCalculator();
     private final LoanCalculator loans = new LoanCalculator();
     private final LifeGoalCalculator life = new LifeGoalCalculator();
     private final HealthGoalCalculator health = new HealthGoalCalculator();
-
     /**
      * Creates the main player dashboard.
      *
      * @param stage primary application stage
      */
+    private Label styled(String text, String css) {
+        Label l=new Label(text); l.getStyleClass().add(css); return l;
+    }
+    private javafx.scene.shape.SVGPath glyph(String path) {
+        javafx.scene.shape.SVGPath g=new javafx.scene.shape.SVGPath();
+        g.setContent(path); g.getStyleClass().add("glyph"); return g;
+    }
+    private static final String HOME="M2 11 L12 2 L22 11 M5 9 V22 H10 V15 H15 V22 H19 V9";
+    private static final String FLAG="M3 23 V2 L10 2 L15 5 L22 3 V14 L15 16 L10 13 H3";
+    private static final String BARS="M3 22 V15 H6 V22 Z M10 22 V9 H13 V22 Z M17 22 V2 H20 V22 Z";
+    private static final String PERSON="M12 2 A5 5 0 1 0 12 12 A5 5 0 1 0 12 2 M3 23 V20 Q12 10 21 20 V23 Z";
+    private Button action(String text,String path,Runnable run) {
+        Button b=new Button(text,glyph(path)); b.setContentDisplay(ContentDisplay.TOP);
+        b.setOnAction(e->run.run()); b.setMaxWidth(Double.MAX_VALUE); return b;
+    }
     @Override
     public void start(Stage stage) {
-
-        Label title = new Label("STATUSMAXING");
-        title.setStyle("-fx-font-size: 32px; -fx-font-weight: bold;");
-
-        Label subtitle = new Label("PLAYER STATUS // V1.0");
-
-        VBox profile = panel("PLAYER PROFILE");
-
-        profile.getChildren().addAll(
-                field("Name", name),
-                field("Age", age),
-                field("Height (inches)", height),
-                field("Weight (lbs)", weight),
-                field("Monthly income ($)", income),
-                field("Savings ($)", savings),
-                field("Total debt ($)", debt)
-        );
-
-        Button recalculate = new Button("RECALCULATE");
-        recalculate.setMaxWidth(Double.MAX_VALUE);
-        recalculate.setOnAction(event -> updateDashboard());
-
-        Button simulate = new Button("SIMULATE FUTURE");
-        simulate.setMaxWidth(Double.MAX_VALUE);
-        simulate.setOnAction(event -> simulateFuture());
-
-        profile.getChildren().addAll(recalculate, simulate);
-
-        VBox status = panel("PLAYER STATUS");
-
-        scoreLabel.setStyle(
-                "-fx-font-size: 42px; -fx-text-fill: #efc65a;");
-
-        rankLabel.setStyle(
-                "-fx-font-size: 22px; -fx-text-fill: #efc65a;");
-
-        statsLabel.setStyle("-fx-font-size: 16px;");
-        statsLabel.setWrapText(true);
-
-        PlayerAvatar avatar = new PlayerAvatar();
-
-        statusBar.setMaxWidth(Double.MAX_VALUE);
-        statusBar.getStyleClass().add("status-bar");
-
-        VBox character = new VBox(8, avatar, rankLabel);
-        character.setAlignment(Pos.CENTER);
-
-        status.getChildren().addAll(
-                character, scoreLabel, statusBar, statsLabel);
-
-        HBox top = new HBox(20, profile, status);
-        HBox.setHgrow(profile, Priority.ALWAYS);
-        HBox.setHgrow(status, Priority.ALWAYS);
-
-        profile.setMaxWidth(Double.MAX_VALUE);
-        status.setMaxWidth(Double.MAX_VALUE);
-
-        VBox questPanel = panel("LIFE QUESTS");
-        questPanel.getChildren().add(quests);
-
-        VBox settings = panel("QUEST SETTINGS");
-
-        settings.getChildren().addAll(
-                field("House price ($)", housePrice),
-                field("Mortgage rate (%)", houseRate),
-                field("Car price ($)", carPrice),
-                field("Car loan rate (%)", carRate),
-                field("Wedding budget ($)", weddingBudget),
-                field("Annual child cost ($)", childBudget)
-        );
-
-        Button updateGoals = new Button("UPDATE QUESTS");
-        updateGoals.setMaxWidth(Double.MAX_VALUE);
-        updateGoals.setOnAction(event -> updateDashboard());
-        settings.getChildren().add(updateGoals);
-
-        Label disclaimer = new Label(
-                "Game scores only. Financial quests use savings independently. "
-                + "Loan payments exclude taxes, insurance and fees. "
-                + "BMI is not a complete health assessment.");
-
-        disclaimer.setWrapText(true);
-        disclaimer.setStyle("-fx-text-fill: #91a99a; -fx-font-size: 11px;");
-
-        VBox root = new VBox(18,
-                title, subtitle, top, questPanel, settings, message, disclaimer);
-
-        root.setPadding(new Insets(25));
-
-        ScrollPane scroll = new ScrollPane(root);
-        scroll.setFitToWidth(true);
-
-        Scene scene = new Scene(scroll, 1100, 850);
-
-        scene.getStylesheets().add(
-                getClass().getResource("/statusmaxing.css")
-                        .toExternalForm());
-
-        stage.setTitle("StatusMaxing - Life RPG");
-        stage.setMinWidth(800);
-        stage.setMinHeight(600);
-        stage.setScene(scene);
-
-        updateDashboard();
-
-        stage.show();
+        this.stage=stage;
+        java.io.InputStream font=getClass().getResourceAsStream("/retro.ttf");
+        if(font!=null) javafx.scene.text.Font.loadFont(font,16);
+        skin.getItems().addAll("Light","Medium","Dark"); skin.setValue("Medium");
+        VBox player=new VBox(8); player.getStyleClass().addAll("panel","player-panel");
+        player.setAlignment(Pos.TOP_CENTER); player.setPrefWidth(330); player.setMinWidth(320);
+        playerLabel.getStyleClass().add("player-name"); playerLabel.setMaxWidth(Double.MAX_VALUE); playerLabel.setAlignment(Pos.CENTER);
+        javafx.scene.shape.Circle track=new javafx.scene.shape.Circle(76,javafx.scene.paint.Color.TRANSPARENT);
+        track.setStroke(javafx.scene.paint.Color.web("#263b2d")); track.setStrokeWidth(13);
+        ring.setFill(javafx.scene.paint.Color.TRANSPARENT); ring.setStroke(javafx.scene.paint.Color.web("#62f67b")); ring.setStrokeWidth(13); ring.setSmooth(true); ring.setStrokeLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        track.setCenterX(90); track.setCenterY(90);
+        Pane ringPane=new Pane(track,ring); ringPane.setMinSize(180,180); ringPane.setPrefSize(180,180); ringPane.setMaxSize(180,180);
+        levelNumber.getStyleClass().add("level-number"); rankLabel.getStyleClass().add("rank");
+        VBox level=new VBox(-3,styled("LV.","rank"),levelNumber,rankLabel); level.setAlignment(Pos.CENTER);
+        StackPane dial=new StackPane(ringPane,level); dial.setMinHeight(180);
+        scoreLabel.getStyleClass().add("score"); statusBar.setMaxWidth(Double.MAX_VALUE);
+        Region scoreSpace=new Region(); HBox.setHgrow(scoreSpace,Priority.ALWAYS);
+        HBox scoreLine=new HBox(4,new Label("STATUS SCORE"),scoreSpace,scoreLabel); scoreLine.setAlignment(Pos.CENTER_LEFT);
+        VBox scoreCard=new VBox(6,scoreLine,statusBar); scoreCard.getStyleClass().add("quest-card");
+        player.getChildren().addAll(avatar,playerLabel,dial,scoreCard);
+        HBox metricsRow=new HBox(8); metricsRow.getStyleClass().add("panel");
+        String[] names={"SAVINGS","DEBT","INCOME","NET WORTH"};
+        String[] icons={"M3 7 A9 4 0 1 0 21 7 A9 4 0 1 0 3 7 M3 7 V13 Q12 21 21 13 V7 M3 13 V18 Q12 26 21 18 V13", "M2 4 H22 V20 H2 Z M2 10 H22 M5 15 H12",BARS};
+        for(int i=0;i<4;i++) {
+            metrics[i].getStyleClass().add(i==3?"net-worth":"metric");
+            VBox tile=new VBox(5); tile.setAlignment(Pos.CENTER); tile.setMaxWidth(Double.MAX_VALUE); tile.setPrefWidth(180);
+            if(i<3) tile.getChildren().add(glyph(icons[i])); else tile.getStyleClass().add("net-tile");
+            tile.getChildren().addAll(metrics[i],styled(names[i],"muted")); HBox.setHgrow(tile,Priority.ALWAYS); metricsRow.getChildren().add(tile);
+        }
+        Region questSpace=new Region(); HBox.setHgrow(questSpace,Priority.ALWAYS);
+        overall.getStyleClass().add("overall"); HBox questHead=new HBox(10,glyph(FLAG),styled("LIFE QUESTS","section-title"),questSpace,overall); questHead.setAlignment(Pos.CENTER_LEFT);
+        VBox questPanel=new VBox(12,questHead,quests); questPanel.getStyleClass().addAll("panel","quest-panel");
+        quests.setSpacing(3); VBox.setVgrow(quests,Priority.ALWAYS);
+        Button recalc=action("RECALCULATE","M20 8 A9 9 0 0 0 4 8 M20 2 V8 H14 M4 16 A9 9 0 0 0 20 16 M4 22 V16 H10",()->updateDashboard()); recalc.getStyleClass().add("primary");
+        Button simulate=action("SIMULATE FUTURE",BARS,()->simulateFuture());
+        Button edit=action("EDIT PLAYER","M3 17 L17 3 L22 8 L8 22 H3 Z M14 6 L19 11",()->edit(false));
+        Button settings=action("QUEST SETTINGS","M12 2 L15 5 L20 5 L20 10 L23 12 L20 15 L20 20 L15 20 L12 23 L9 20 L4 20 L4 15 L1 12 L4 9 L4 5 L9 5 Z M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8",()->edit(true));
+        HBox actions=new HBox(10,recalc,simulate,edit,settings);
+        for(Button button:new Button[]{edit,settings,recalc,simulate}) {button.setPrefWidth(180); HBox.setHgrow(button,Priority.ALWAYS); button.getStyleClass().add("action");}
+        message.setWrapText(true); message.managedProperty().bind(message.textProperty().isNotEmpty()); message.visibleProperty().bind(message.managedProperty());
+        VBox right=new VBox(12,metricsRow,cashFlow,questPanel,message,actions); HBox.setHgrow(right,Priority.ALWAYS); VBox.setVgrow(questPanel,Priority.ALWAYS);
+        HBox top=new HBox(16,player,right);
+        Button hub=action("Hub",HOME,()->updateDashboard()); hub.getStyleClass().add("active-nav");
+        Button questNav=action("Quests",FLAG,()->completedDialog());
+        Button simNav=action("Simulate",BARS,()->simulateFuture());
+        Button profileNav=action("Profile",PERSON,()->edit(false));
+        for(Button button:new Button[]{hub,questNav,simNav,profileNav}) {button.getStyleClass().add("nav"); button.setPrefWidth(115);}
+        Region space=new Region(); HBox.setHgrow(space,Priority.ALWAYS);
+        HBox header=new HBox(12,new VBox(0,heading("STATUSMAXING"),styled("LIFE PROGRESSION SYSTEM","muted")),space,hub,questNav,simNav,profileNav); header.setAlignment(Pos.CENTER_LEFT); header.getStyleClass().add("header");
+        dashboard=new VBox(14,header,top); dashboard.setPadding(new Insets(16));
+        scene=new Scene(new VBox(),1200,760); scene.getStylesheets().add(getClass().getResource("/statusmaxing.css").toExternalForm());
+        stage.setTitle("StatusMaxing"); stage.setMinWidth(1000); stage.setMinHeight(700); stage.setScene(scene);
+        creation(); stage.show();
     }
 
-
+    private final Label cashFlow = styled("", "muted");
+    private final AffordabilityCalculator engine = new AffordabilityCalculator();
+    private final java.util.LinkedHashMap<String, AffordabilityCalculator.Goal> completed = new java.util.LinkedHashMap<>();
+    private final java.util.ArrayDeque<Decision> history = new java.util.ArrayDeque<>();
+    private static class Decision {
+        final String title; final ExpenseProfile before;
+        Decision(String title, ExpenseProfile before) { this.title=title; this.before=before; }
+    }
+    private User readUser() {
+        int a=Integer.parseInt(age.getText());
+        if(a<20 || name.getText().trim().isEmpty() || number(height)<=0 || number(weight)<=0) throw new IllegalArgumentException("Enter a valid adult profile.");
+        return new User(name.getText(),a,"Male",number(weight),number(height));
+    }
+    private ExpenseProfile budget() { return new ExpenseProfile(number(income),number(expenses),number(savings),number(debt),number(rent)); }
+    private int gameScore(User u, ExpenseProfile b) { return engine.score(b,health.calculateHealthScore(u)); }
+    private void writeBudget(ExpenseProfile b) {
+        income.setText(Double.toString(b.income)); expenses.setText(Double.toString(b.expenses)); savings.setText(Double.toString(b.savings)); debt.setText(Double.toString(b.debt)); rent.setText(Double.toString(b.housing));
+    }
+    private java.util.LinkedHashMap<String,AffordabilityCalculator.Goal> goals(ExpenseProfile b) {
+        java.util.LinkedHashMap<String,AffordabilityCalculator.Goal> g=new java.util.LinkedHashMap<>();
+        double hp=number(housePrice), cp=number(carPrice), hl=hp*.8, cl=cp*.8;
+        g.put("HOME OWNERSHIP",new AffordabilityCalculator.Goal(hp*.23,loans.calculateMonthlyPayment(hl,number(houseRate),360),hp*.018/12,hl,number(houseRate),360,true));
+        g.put("DREAM CAR",new AffordabilityCalculator.Goal(cp*.2,loans.calculateMonthlyPayment(cl,number(carRate),60),350,cl,number(carRate),60,false));
+        g.put("MARRIAGE",new AffordabilityCalculator.Goal(number(weddingBudget),0,0,0,0,0,false));
+        g.put("START A FAMILY",new AffordabilityCalculator.Goal(number(childBudget)/4,0,number(childBudget)/12,0,0,0,false));
+        g.put("HEALTH MILESTONE",new AffordabilityCalculator.Goal(0,0,0,0,0,0,false)); return g;
+    }
+    private void completedDialog() {
+        Alert a=new Alert(Alert.AlertType.INFORMATION); style(a); a.setTitle("QUESTS"); a.setHeaderText("COMPLETED QUESTS");
+        a.setContentText(completed.isEmpty()?"No completed quests yet.":String.join("\n",completed.keySet()));
+        ButtonType undo=new ButtonType("UNDO LAST DECISION"); if(!history.isEmpty()) a.getButtonTypes().add(undo);
+        if(a.showAndWait().orElse(ButtonType.OK)==undo && !history.isEmpty()) { Decision d=history.pop(); completed.remove(d.title);writeBudget(d.before);updateDashboard(); }
+    }
+    private void questDialog(String title) {
+        try {
+            ExpenseProfile b=budget(); User u=readUser(); AffordabilityCalculator.Goal g=goals(b).get(title);
+            boolean physical=title.equals("HEALTH MILESTONE");
+            double readiness=physical?health.calculateHealthScore(u):engine.readiness(b,g);
+            ExpenseProfile after=engine.apply(b,g);
+            Alert a=new Alert(Alert.AlertType.CONFIRMATION); style(a);a.setTitle(title);a.setHeaderText(title+String.format("  %.0f%%",readiness));
+            a.setContentText(physical?String.format("BMI: %.2f. Adult reference range 18.5–24.9. Not a complete health assessment.",u.calculateBMI()):String.format("Upfront: $%,.0f%nMonthly expense change: $%,.0f%nNew debt: $%,.0f%nSavings after: $%,.0f%nMonthly cash flow after: $%,.0f%nStatus score: %d → %d%nEmergency reserve target: $%,.0f%n%nIllustrative costs; readiness is not a probability.",g.upfront,after.expenses-b.expenses,g.principal,after.savings,after.cashFlow(),gameScore(u,b),gameScore(u,after),after.expenses*6));
+            ButtonType add=new ButtonType(physical?"COMPLETE GOAL":"ADD TO MY LIFE"); a.getButtonTypes().setAll(add,ButtonType.CANCEL);
+            a.getDialogPane().lookupButton(add).setDisable(b.savings<g.upfront || (physical && readiness<100));
+            if(a.showAndWait().orElse(ButtonType.CANCEL)==add && !completed.containsKey(title)) { history.push(new Decision(title,b)); completed.put(title,g);writeBudget(after);updateDashboard(); }
+        } catch(IllegalArgumentException ex) { message.setText(ex.getMessage()); }
+    }
     private void simulateFuture() {
         try {
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setTitle("StatusMaxing - Future Simulator");
-            dialog.setHeaderText("PROJECT YOUR NEXT LEVEL");
-
-            TextField months = new TextField("12");
-            TextField contribution = new TextField("1000");
-
-            VBox inputs = new VBox(12,
-                    field("Months", months),
-                    field("Monthly savings ($)", contribution));
-
-            inputs.setPadding(new Insets(15));
-
-            dialog.getDialogPane().setContent(inputs);
-            dialog.getDialogPane().getButtonTypes().addAll(
-                    ButtonType.OK, ButtonType.CANCEL);
-
-            if (dialog.showAndWait().orElse(ButtonType.CANCEL)
-                    != ButtonType.OK) {
-                return;
-            }
-
-            int timeline = Integer.parseInt(months.getText());
-
-            if (timeline <= 0) {
-                throw new IllegalArgumentException(
-                        "Timeline must be positive.");
-            }
-
-            double monthlyContribution = number(contribution);
-
-            double currentSavings = number(savings);
-            double projectedSavings =
-                    currentSavings + monthlyContribution * timeline;
-
-            if (!Double.isFinite(projectedSavings)) {
-                throw new IllegalArgumentException(
-                        "Projected savings are too large.");
-            }
-
-            User user = new User(
-                    name.getText(),
-                    Integer.parseInt(age.getText()),
-                    "Male",
-                    number(weight),
-                    number(height));
-
-            health.calculateHealthScore(user);
-
-            FinancialProfile current = new FinancialProfile(
-                    number(income), currentSavings, number(debt));
-
-            FinancialProfile projected = new FinancialProfile(
-                    number(income), projectedSavings, number(debt));
-
-            double houseTarget = loans.calculateDownPayment(
-                    number(housePrice), 20);
-
-            double carTarget = loans.calculateDownPayment(
-                    number(carPrice), 20);
-
-            String result = String.format(
-                    "TIMELINE: %d months%n%n" +
-                    "CURRENT SAVINGS: $%,.2f%n" +
-                    "PROJECTED SAVINGS: $%,.2f%n%n" +
-                    "CURRENT SCORE: %d / 1000%n" +
-                    "PROJECTED SCORE: %d / 1000%n" +
-                    "PROJECTED RANK: %s%n%n" +
-                    "HOUSE QUEST: %.1f%%%n" +
-                    "CAR QUEST: %.1f%%%n" +
-                    "MARRIAGE QUEST: %.1f%%%n" +
-                    "CHILD QUEST: %.1f%%%n%n" +
-                    "Original profile unchanged.",
-                    timeline,
-                    currentSavings,
-                    projectedSavings,
-                    scores.computeStatusScore(user, current),
-                    scores.computeStatusScore(user, projected),
-                    projected.evaluateFinancialStanding(),
-                    loans.calculateSavingsProgress(
-                            projectedSavings, houseTarget),
-                    loans.calculateSavingsProgress(
-                            projectedSavings, carTarget),
-                    life.calculateWeddingReadiness(
-                            projectedSavings, number(weddingBudget)),
-                    life.calculateChildReadiness(
-                            projectedSavings, number(childBudget)));
-
-            Alert output = new Alert(Alert.AlertType.INFORMATION);
-            output.setTitle("Simulation Results");
-            output.setHeaderText("FUTURE STATUS");
-            output.setContentText(result);
-            output.getDialogPane().setMinWidth(480);
-            output.showAndWait();
-
-        } catch (IllegalArgumentException exception) {
-            message.setText(
-                    "SIMULATION ERROR: " + exception.getMessage());
-        }
+            ExpenseProfile b=budget(); User u=readUser(); Dialog<ButtonType> d=new Dialog<>();style(d);d.setTitle("SIMULATE FUTURE");
+            TextField m=new TextField("12"), i=new TextField(Double.toString(b.income)), e=new TextField(Double.toString(b.expenses));
+            d.getDialogPane().setContent(new VBox(12,field("Months",m),field("Monthly income ($)",i),field("Monthly expenses ($)",e)));d.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+            if(d.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;
+            int months=Integer.parseInt(m.getText()); if(months<1 || months>600)throw new IllegalArgumentException("Enter 1–600 months.");
+            ExpenseProfile projected=engine.project(b,number(i),number(e),months,completed.values());
+            int score=gameScore(u,projected); String rank=AffordabilityCalculator.rank(score);
+            StringBuilder text=new StringBuilder(String.format("Savings: $%,.0f%nDebt: $%,.0f%nMonthly cash flow: $%,.0f%nScore: %d → %d%nRank: %s%n%n",projected.savings,projected.debt,projected.cashFlow(),gameScore(u,b),score,rank));
+            goals(projected).forEach((title,g)->{if(!completed.containsKey(title))text.append(String.format("%s: %.0f%%%n",title,title.equals("HEALTH MILESTONE")?health.calculateHealthScore(u):engine.readiness(projected,g)));});
+            text.append("\nOriginal profile unchanged. Constant costs and income; tracked loans amortize, other debt held constant.");
+            Alert a=new Alert(Alert.AlertType.INFORMATION);style(a);a.setHeaderText("FUTURE STATUS");PlayerAvatar v=new PlayerAvatar();v.update(rank,tone());Label l=new Label(text.toString());l.setWrapText(true);l.setMaxWidth(440);a.getDialogPane().setContent(new HBox(12,v,l));a.showAndWait();
+        } catch(IllegalArgumentException ex){message.setText(ex.getMessage());}
     }
-
-    private void updateDashboard() {
+    private boolean updateDashboard() {
         try {
-            int playerAge = Integer.parseInt(age.getText());
-
-            double playerHeight = number(height);
-            double playerWeight = number(weight);
-
-            if (playerAge < 20 || playerHeight <= 0
-                    || playerWeight <= 0) {
-                throw new IllegalArgumentException(
-                        "Enter a valid adult profile (age 20+).");
-            }
-
-            User user = new User(
-                    name.getText(),
-                    playerAge,
-                    "Male",
-                    playerWeight,
-                    playerHeight);
-
-            FinancialProfile finances = new FinancialProfile(
-                    number(income),
-                    number(savings),
-                    number(debt));
-
-            double saved = finances.getSavings();
-            double bmi = user.calculateBMI();
-
-            scoreLabel.setText(
-                    scores.computeStatusScore(user, finances)
-                            + " / 1000");
-
-            statusBar.setProgress(
-                    scores.computeStatusScore(user, finances) / 1000.0);
-
-            rankLabel.setText(
-                    finances.evaluateFinancialStanding());
-
-            statsLabel.setText(String.format(
-                    "PLAYER: %s%n" +
-                    "AGE: %d%n" +
-                    "HEIGHT: %.1f in%n" +
-                    "WEIGHT: %.1f lbs%n%n" +
-                    "BMI: %.2f%n%n" +
-                    "NET WORTH: $%,.2f%n%n" +
-                    "SAVINGS: $%,.2f%n%n" +
-                    "DEBT: $%,.2f%n%n" +
-                    "INCOME: $%,.2f / month",
-                    user.getName(),
-                    playerAge,
-                    playerHeight,
-                    playerWeight,
-                    bmi,
-                    finances.calculateNetWorth(),
-                    saved,
-                    finances.getTotalDebt(),
-                    finances.getMonthlyIncome()));
-
-            quests.getChildren().clear();
-
-            double houseDown = loans.calculateDownPayment(
-                    number(housePrice), 20);
-
-            double housePayment = loans.calculateMonthlyPayment(
-                    loans.calculateLoanAmount(number(housePrice), 20), number(houseRate), 360);
-
-            addQuest("PURCHASE A HOUSE",
-                    loans.calculateSavingsProgress(saved, houseDown),
-                    String.format(
-                            "Down payment: $%,.0f | Loan: $%,.2f/mo",
-                            houseDown, housePayment));
-
-            double carDown = loans.calculateDownPayment(
-                    number(carPrice), 20);
-
-            double carPayment = loans.calculateMonthlyPayment(
-                    loans.calculateLoanAmount(number(carPrice), 20), number(carRate), 60);
-
-            addQuest("PURCHASE A CAR",
-                    loans.calculateSavingsProgress(saved, carDown),
-                    String.format(
-                            "Down payment: $%,.0f | Loan: $%,.2f/mo",
-                            carDown, carPayment));
-
-            addQuest("MARRIAGE",
-                    life.calculateWeddingReadiness(saved, number(weddingBudget)),
-                    String.format("Wedding budget: $%,.0f", number(weddingBudget)));
-
-            addQuest("RAISE A CHILD",
-                    life.calculateChildReadiness(saved, number(childBudget)),
-                    String.format("Annual child budget: $%,.0f", number(childBudget)));
-
-            addQuest("BMI REFERENCE GOAL",
-                    health.calculateHealthScore(user),
-                    String.format(
-                            "BMI: %.2f | Reference: 18.5 - 24.9 | Weight range: %.1f - %.1f lbs",
-                            bmi,
-                            health.calculateMinimumHealthyWeight(playerHeight),
-                            health.calculateMaximumHealthyWeight(playerHeight)));
-
-            message.setText(
-                    "SYSTEM ONLINE // QUESTS UPDATED");
-
-        } catch (IllegalArgumentException exception) {
-            message.setText(
-                    "INPUT ERROR: " + exception.getMessage());
-        }
+            User u=readUser(); ExpenseProfile b=budget(); java.util.Map<String,AffordabilityCalculator.Goal> g=goals(b);
+            int score=gameScore(u,b);String standing=AffordabilityCalculator.rank(score);
+            scoreLabel.setText(score+" / 1000");statusBar.setProgress(score/1000.0);animateRing(score/1000.0);
+            levelNumber.setText(String.format("%02d",PlayerAvatar.level(standing)));rankLabel.setText(standing);avatar.update(standing,tone());playerLabel.setText(u.getName().toUpperCase(java.util.Locale.ROOT));
+            metrics[0].setText(String.format("$%,.0f",b.savings));metrics[1].setText(String.format("$%,.0f",b.debt));metrics[2].setText(String.format("$%,.0f/mo",b.income));metrics[3].setText(String.format("$%,.0f",b.savings-b.debt));
+            cashFlow.setText(String.format("EXPENSES  $%,.0f/mo     CASH FLOW  $%,.0f/mo",b.expenses,b.cashFlow()));
+            quests.getChildren().clear();questTotal=0;
+            g.forEach((title,goal)->{if(!completed.containsKey(title))addQuest(title,title.equals("HEALTH MILESTONE")?health.calculateHealthScore(u):engine.readiness(b,goal),"");});
+            overall.setText(String.format("OVERALL: %.0f%%",(questTotal+completed.size()*100)/5));message.setText("");return true;
+        }catch(IllegalArgumentException ex){message.setText("INPUT ERROR: "+ex.getMessage());return false;}
     }
-
     private void addQuest(String title,
                           double progress,
                           String description) {
-
-        Label heading = new Label(title);
-        Label percentage = new Label(
-                String.format("%.1f%%", progress));
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        HBox header = new HBox(10,
-                heading, spacer, percentage);
-
-        ProgressBar bar = new ProgressBar(progress / 100.0);
-        bar.setMaxWidth(Double.MAX_VALUE);
-
-        Label details = new Label(description);
-        details.setStyle("-fx-text-fill: #91a99a;");
-        details.setWrapText(true);
-
-        quests.getChildren().add(
-                new VBox(5, header, bar, details));
+        String icon;
+        switch(title) {
+            case "HOME OWNERSHIP": icon="M2 10 L12 2 L22 10 V22 H15 V14 H9 V22 H2 Z"; break;
+            case "DREAM CAR": icon="M2 10 L5 4 H19 L22 10 V19 H18 V16 H6 V19 H2 Z"; break;
+            case "MARRIAGE": icon="M12 21 L2 11 Q-1 2 6 2 Q10 2 12 7 Q14 2 18 2 Q25 2 22 11 Z"; break;
+            case "START A FAMILY": icon="M12 2 A6 6 0 1 0 12 14 A6 6 0 1 0 12 2 M4 22 Q4 14 12 14 Q20 14 20 22 Z"; break;
+            default: icon="M0 12 H5 L9 3 L14 21 L18 12 H24";
+        }
+        questTotal+=progress;
+        Label heading=styled(title,"quest-title"); heading.setMinWidth(195);
+        Label percentage=styled(String.format("%.0f%%",progress),"quest-percent"); percentage.setMinWidth(55);
+        ProgressBar bar=new ProgressBar(progress/100); bar.setMaxWidth(Double.MAX_VALUE); HBox.setHgrow(bar,Priority.ALWAYS);
+        Label check=styled(progress>=100?"✓":" ","check"); check.setMinWidth(22);
+        Label arrow=styled("›","arrow");
+        HBox card=new HBox(10,glyph(icon),heading,bar,percentage,check,arrow); card.setAlignment(Pos.CENTER_LEFT); card.getStyleClass().add("quest-card");
+        card.setOnMouseClicked(e->questDialog(title));
+        quests.getChildren().add(card); VBox.setVgrow(card,Priority.ALWAYS); card.setMaxHeight(Double.MAX_VALUE);
     }
-
     private VBox panel(String title) {
         Label heading = new Label(title);
         heading.setStyle(
                 "-fx-font-size: 18px; -fx-font-weight: bold;");
-
         VBox box = new VBox(12, heading);
         box.getStyleClass().add("panel");
         return box;
     }
-
     private HBox field(String title, TextField input) {
         Label label = new Label(title);
         label.setMinWidth(160);
-
         HBox row = new HBox(10, label, input);
         row.setAlignment(Pos.CENTER_LEFT);
-
         HBox.setHgrow(input, Priority.ALWAYS);
         return row;
     }
-
     private double number(TextField field) {
         double value = Double.parseDouble(field.getText());
-
         if (!Double.isFinite(value) || value < 0) {
             throw new IllegalArgumentException(
                     "Enter finite, non-negative numbers.");
         }
-
         return value;
     }
-
     /**
      * Launches the application.
      *
