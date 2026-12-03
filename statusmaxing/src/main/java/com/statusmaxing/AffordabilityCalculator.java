@@ -22,20 +22,48 @@ public final class AffordabilityCalculator {
         double monthly=g.payment+g.running;
         return new ExpenseProfile(b.income,b.expenses+monthly-(g.replacesHousing?b.housing:0),b.savings-g.upfront,b.debt+g.principal,g.replacesHousing?monthly:b.housing);
     }
-    public int score(ExpenseProfile b,double health){
-        double reserve=clamp(b.savings/Math.max(18000,6*b.expenses));
-        double flow=b.income==0?0:clamp(b.cashFlow()/Math.max(5000,b.income*.3));
-        double debt=b.debt==0?1:b.income==0?0:clamp(1-b.debt/(b.income*12*5));
-        double wealth=clamp((b.savings-b.debt)/250000);
-        int raw=(int)Math.round(200*reserve+200*flow+150*debt+150*clamp(health/100)+300*wealth);
-        double net=b.savings-b.debt;
-        // A deficit reduces points according to the share of savings lost in a year.
-        double deficit=Math.max(0,-b.cashFlow());
-        int penalty=(int)Math.round(100*clamp(12*deficit/Math.max(1,b.savings)));
-        int cap=net<2000?199:net<15000?399:net<100000||b.cashFlow()<2000?599:
-                net<250000||b.cashFlow()<5000||b.income*12<100000||b.savings<6*b.expenses?799:1000;
-        return Math.max(0,Math.min(raw-penalty,cap));
+    /** Pays an outstanding goal loan without removing ordinary running costs. */
+    public ExpenseProfile payoff(ExpenseProfile b,Goal g){
+        if(g.principal<=0 || b.savings<g.principal || b.debt<g.principal || b.expenses<g.payment || (g.replacesHousing && b.housing<g.payment))
+            throw new IllegalArgumentException("Payoff requires sufficient savings and an outstanding loan.");
+        return new ExpenseProfile(b.income,b.expenses-g.payment,b.savings-g.principal,b.debt-g.principal,b.housing-(g.replacesHousing?g.payment:0));
     }
+    /** Prepays twelve months of child expenses; no debt is removed. */
+    public ExpenseProfile prepayYear(ExpenseProfile b,double monthly){
+        if(!Double.isFinite(monthly)||monthly<=0||b.savings<12*monthly||b.expenses-b.housing<monthly)
+            throw new IllegalArgumentException("Prepayment requires sufficient savings and included child expenses.");
+        return new ExpenseProfile(b.income,b.expenses-monthly,b.savings-12*monthly,b.debt,b.housing);
+    }
+    public int score(ExpenseProfile b, double health) {
+        double cashFlow = b.income - b.expenses;
+        double projectedSavings = b.savings + 12 * cashFlow;
+        double projectedNetWorth = projectedSavings - b.debt;
+
+        double wealthPoints = 400 * clamp(projectedNetWorth / 250000);
+        double securityPoints = 250 * clamp(
+            projectedSavings / Math.max(18000, 24 * b.expenses));
+
+        double flowPoints = 100 * clamp(
+            cashFlow / Math.max(1, b.income * 0.25));
+
+        double debtPoints = 100 * (b.debt == 0 ? 1 :
+            clamp(1 - b.debt / Math.max(1, b.income * 60)));
+
+        double healthPoints = 150 * clamp(health / 100);
+
+        int rawScore = (int) Math.round(wealthPoints + securityPoints
+            + flowPoints + debtPoints + healthPoints);
+
+        double netWorth = b.savings - b.debt;
+
+        int cap = netWorth < 2000 ? 199 :
+                  netWorth < 15000 ? 399 :
+                  netWorth < 100000 ? 599 :
+                  netWorth < 500000 ? 799 : 1000;
+
+        return Math.max(0, Math.min(rawScore, cap));
+    }
+
     public static String rank(int score){return score<200?"BROKE NPC":score<400?"SIDE QUEST":score<600?"GRINDING":score<800?"HIGH ROLLER":"FINAL BOSS";}
     /** Reverses only the financial changes caused by a decision. */
     public ExpenseProfile undo(ExpenseProfile current, ExpenseProfile before, ExpenseProfile after){

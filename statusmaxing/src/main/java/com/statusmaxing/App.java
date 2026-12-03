@@ -71,13 +71,13 @@ public class App extends Application {
         Dialog<ButtonType> dialog=new Dialog<>(); style(dialog);
         dialog.setTitle(settings ? "QUEST SETTINGS" : "EDIT PLAYER");
         VBox content=settings ? new VBox(8, field("House price ($)",housePrice),field("Mortgage rate (%)",houseRate),field("Car price ($)",carPrice),field("Car loan rate (%)",carRate),field("Wedding budget ($)",weddingBudget),field("Annual child cost ($)",childBudget)) : profileFields();
-        if(!settings && !completed.isEmpty()) { Label note=new Label("Edit current totals, including completed goal costs. Income and savings can change freely."); note.setWrapText(true); note.setMaxWidth(420); content.getChildren().add(note); }
+        if(!settings && !completed.isEmpty()) { Label note=new Label("Edit total monthly expenses including active loan payments. Other living costs can increase or decrease. Housing is included in expenses."); note.setWrapText(true); note.setMaxWidth(420); content.getChildren().add(note); }
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
         if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK || !updateDashboard()) {
             for(int i=0;i<fields.length;i++) fields[i].setText(previous[i]);
-            skin.setValue(previousTone); updateDashboard();
-            message.setText("");
+            String errorText=message.getText(); skin.setValue(previousTone); updateDashboard();
+            message.setText(errorText);
         }
         detachFields(content);
     }
@@ -197,6 +197,7 @@ public class App extends Application {
     private final Label cashFlow = styled("", "muted");
     private final AffordabilityCalculator engine = new AffordabilityCalculator();
     private final java.util.LinkedHashMap<String, AffordabilityCalculator.Goal> completed = new java.util.LinkedHashMap<>();
+    private double prepaidChildMonthly;
     private final java.util.ArrayDeque<Decision> history = new java.util.ArrayDeque<>();
     private static class Decision {
         final String title; final ExpenseProfile before, after;
@@ -210,8 +211,8 @@ public class App extends Application {
     private ExpenseProfile budget() {
         ExpenseProfile b=new ExpenseProfile(number(income),number(expenses),Double.parseDouble(savings.getText()),number(debt),number(rent));
         double committed=0, principal=0, housing=0;
-        for(AffordabilityCalculator.Goal g:completed.values()) { committed+=g.payment+g.running; principal+=g.principal; if(g.replacesHousing)housing=g.payment+g.running; }
-        if(b.expenses+0.01<committed || b.debt+0.01<principal || b.housing+0.01<housing) throw new IllegalArgumentException("Totals must include completed goal costs and debt. Undo a goal to remove its costs.");
+        for(AffordabilityCalculator.Goal g:completed.values()) { committed+=g.payment; principal+=g.principal; if(g.replacesHousing)housing=g.payment; }
+        if(b.expenses+0.01<committed+Math.max(0,b.housing-housing) || b.debt+0.01<principal || b.housing+0.01<housing) throw new IllegalArgumentException("Totals must cover active loan payments and balances. Use Quests to pay off a loan.");
         return b;
     }
     private int gameScore(User u, ExpenseProfile b) { return engine.score(b,health.calculateHealthScore(u)); }
@@ -228,10 +229,65 @@ public class App extends Application {
         g.put("HEALTH MILESTONE",new AffordabilityCalculator.Goal(0,0,0,0,0,0,false)); return g;
     }
     private void completedDialog() {
-        Alert a=new Alert(Alert.AlertType.INFORMATION); style(a); a.setTitle("QUESTS"); a.setHeaderText("COMPLETED QUESTS");
-        a.setContentText(completed.isEmpty()?"No completed quests yet.":String.join("\n",completed.keySet()));
-        ButtonType undo=new ButtonType("UNDO LAST DECISION"); if(!history.isEmpty()) a.getButtonTypes().add(undo);
-        if(a.showAndWait().orElse(ButtonType.OK)==undo && !history.isEmpty()) { Decision d=history.pop(); completed.remove(d.title);writeBudget(engine.undo(budget(),d.before,d.after));updateDashboard(); }
+        Dialog<ButtonType> d=new Dialog<>(); style(d); d.setTitle("QUESTS");
+        VBox rows=new VBox(12);
+        Label feedback=new Label(); feedback.setWrapText(true);
+        Runnable refresh=()->{
+            rows.getChildren().clear();
+            if(completed.isEmpty()) rows.getChildren().add(new Label("No completed quests yet."));
+            completed.forEach((title,g)->{
+                boolean child=title.equals("START A FAMILY");
+                String detail=g.principal>0?String.format("Loan balance: $%,.2f",g.principal):
+                    child?(prepaidChildMonthly>0?"One year prepaid":"Annual expenses ongoing"):"Completed / fully paid";
+                VBox row=new VBox(5,new Label(title),new Label(detail));
+                if(g.principal>0 || (child && prepaidChildMonthly==0 && g.running>0)) {
+                    Button pay=new Button(g.principal>0?"PAY OFF LOAN":"PREPAY ONE YEAR");
+                    pay.setOnAction(e->{
+                        try { payoffGoal(title); pay.setDisable(true);
+                            row.getChildren().set(1,new Label(child?"One year prepaid":"Fully paid — still owned"));
+                            feedback.setText("PAYMENT SUCCESSFUL — dashboard updated.");
+                        } catch(IllegalArgumentException ex){feedback.setText("PAYMENT FAILED: "+ex.getMessage());}
+                    });
+                    row.getChildren().add(pay);
+                }
+                rows.getChildren().add(row);
+            });
+            rows.getChildren().add(feedback);
+        };
+        refresh.run();
+        d.getDialogPane().setContent(rows);
+        ButtonType undo=new ButtonType("UNDO LAST DECISION");
+        d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        if(!history.isEmpty())d.getDialogPane().getButtonTypes().add(undo);
+        if(d.showAndWait().orElse(ButtonType.CLOSE)==undo && !history.isEmpty()) {
+            try { ExpenseProfile current=budget(); Decision last=history.peek();
+                ExpenseProfile restored=engine.undo(current,last.before,last.after);
+                history.pop(); completed.remove(last.title); writeBudget(restored); updateDashboard();
+            } catch(IllegalArgumentException ex){message.setText(ex.getMessage());}
+        }
+    }
+    private void payoffGoal(String title) {
+        ExpenseProfile b=budget(); AffordabilityCalculator.Goal g=completed.get(title);
+        if(g==null) throw new IllegalArgumentException("Goal not found.");
+        boolean child=title.equals("START A FAMILY") && prepaidChildMonthly==0 && g.running>0;
+        if(!child && g.principal<=0)throw new IllegalArgumentException("Already paid.");
+        double amount=child?12*g.running:g.principal;
+        if(b.savings<amount)throw new IllegalArgumentException(String.format("Need $%,.2f in savings; available $%,.2f.",amount,b.savings));
+        ExpenseProfile after=child?engine.prepayYear(b,g.running):engine.payoff(b,g);
+        double otherPayments=0;
+        for(java.util.Map.Entry<String,AffordabilityCalculator.Goal> entry:completed.entrySet())
+            if(!entry.getKey().equals(title)) otherPayments+=entry.getValue().payment;
+        if(after.expenses+0.000001<otherPayments+after.housing-(child || !g.replacesHousing?completed.values().stream().filter(x->x.replacesHousing).mapToDouble(x->x.payment).sum():0))
+            throw new IllegalArgumentException("Monthly expenses must include remaining housing and loan payments.");
+        double previousPrepaid=prepaidChildMonthly;
+        if(child)prepaidChildMonthly=g.running;
+        else completed.put(title,new AffordabilityCalculator.Goal(g.upfront,0,g.running,0,0,0,g.replacesHousing));
+        writeBudget(after);
+        if(!updateDashboard()) {
+            String reason=message.getText(); completed.put(title,g); prepaidChildMonthly=previousPrepaid;
+            writeBudget(b); updateDashboard(); throw new IllegalArgumentException(reason);
+        }
+        history.clear();
     }
     private void questDialog(String title) {
         try {
@@ -253,10 +309,15 @@ public class App extends Application {
             if(d.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;
             int months=Integer.parseInt(m.getText()); if(months<1 || months>600)throw new IllegalArgumentException("Enter 1–600 months.");
             ExpenseProfile projected=engine.project(b,number(i),number(e),months,completed.values());
+            if(prepaidChildMonthly>0 && months>=12) {
+                projected=new ExpenseProfile(projected.income,projected.expenses+prepaidChildMonthly,
+                    projected.savings-Math.max(0,months-12)*prepaidChildMonthly,projected.debt,projected.housing);
+            }
             int score=gameScore(u,projected); String rank=AffordabilityCalculator.rank(score);
             StringBuilder text=new StringBuilder(String.format("Savings: $%,.0f%nDebt: $%,.0f%nMonthly cash flow: $%,.0f%nScore: %d → %d%nRank: %s%n%n",projected.savings,projected.debt,projected.cashFlow(),gameScore(u,b),score,rank));
-            goals(projected).forEach((title,g)->{if(!completed.containsKey(title))text.append(String.format("%s: %.0f%%%n",title,title.equals("HEALTH MILESTONE")?health.calculateHealthScore(u):engine.readiness(projected,g)));});
-            text.append("\nOriginal profile unchanged. Constant costs and income; tracked loans amortize, other debt held constant.");
+            final ExpenseProfile future=projected;
+            goals(future).forEach((title,g)->{if(!completed.containsKey(title))text.append(String.format("%s: %.0f%%%n",title,title.equals("HEALTH MILESTONE")?health.calculateHealthScore(u):engine.readiness(future,g)));});
+            text.append("\nOriginal profile unchanged. Constant costs and income; tracked loans amortize, other debt held constant. Prepaid child costs resume after 12 months.");
             Alert a=new Alert(Alert.AlertType.INFORMATION);style(a);a.setHeaderText("FUTURE STATUS");PlayerAvatar v=new PlayerAvatar();v.update(rank,tone());Label l=new Label(text.toString());l.setWrapText(true);l.setMaxWidth(440);a.getDialogPane().setContent(new HBox(12,v,l));a.showAndWait();
         } catch(IllegalArgumentException ex){message.setText(ex.getMessage());}
     }
