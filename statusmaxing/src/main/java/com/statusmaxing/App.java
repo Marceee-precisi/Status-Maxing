@@ -165,8 +165,14 @@ public class App extends Application {
         for(int i=0;i<4;i++) {
             metrics[i].getStyleClass().add(i==3?"net-worth":"metric");
             VBox tile=new VBox(5); tile.setAlignment(Pos.CENTER); tile.setMaxWidth(Double.MAX_VALUE); tile.setPrefWidth(180);
-            if(i<3) tile.getChildren().add(glyph(icons[i])); else tile.getStyleClass().add("net-tile");
-            tile.getChildren().addAll(metrics[i],styled(names[i],"muted")); HBox.setHgrow(tile,Priority.ALWAYS); metricsRow.getChildren().add(tile);
+            if(i<3) tile.getChildren().add(glyph(icons[i])); else {
+        tile.getStyleClass().add("net-tile");
+        tile.setCursor(javafx.scene.Cursor.HAND);
+        tile.setOnMouseClicked(event -> netWorthDetails());
+        Tooltip.install(tile, new Tooltip(
+            "Click for savings, assets, debt and expenses"));
+    }
+            tile.getChildren().addAll(metrics[i],styled(i==3?"NET WORTH (i)":names[i],"muted")); HBox.setHgrow(tile,Priority.ALWAYS); metricsRow.getChildren().add(tile);
         }
         Region questSpace=new Region(); HBox.setHgrow(questSpace,Priority.ALWAYS);
         overall.getStyleClass().add("overall"); HBox questHead=new HBox(10,glyph(FLAG),styled("LIFE QUESTS","section-title"),questSpace,overall); questHead.setAlignment(Pos.CENTER_LEFT);
@@ -198,6 +204,54 @@ public class App extends Application {
     private final AffordabilityCalculator engine = new AffordabilityCalculator();
     private final java.util.LinkedHashMap<String, AffordabilityCalculator.Goal> completed = new java.util.LinkedHashMap<>();
     private double prepaidChildMonthly;
+
+    private final java.util.Map<String, Double> ownedAssets =
+        new java.util.LinkedHashMap<>();
+
+    private double assetValue() {
+        return ownedAssets.values().stream()
+            .mapToDouble(Double::doubleValue).sum();
+    }
+
+    private double purchaseValue(String title) {
+        if (title.equals("HOME OWNERSHIP")) return number(housePrice);
+        if (title.equals("DREAM CAR")) return number(carPrice);
+        return 0;
+    }
+
+    private void netWorthDetails() {
+        try {
+            ExpenseProfile b = budget();
+            StringBuilder text = new StringBuilder(
+                String.format("Savings: $%,.2f%n", b.savings));
+
+            ownedAssets.forEach((title,value) ->
+                text.append(String.format("%s: +$%,.2f%n",
+                    title,value)));
+
+            text.append(String.format(
+                "Total assets excluding savings: $%,.2f%n" +
+                "Outstanding debt: $%,.2f%n%n" +
+                "NET WORTH: $%,.2f%n%n" +
+                "Monthly income: $%,.2f%n" +
+                "Monthly expenses: $%,.2f%n" +
+                "Monthly cash flow: $%,.2f%n%n" +
+                "Net worth = savings + owned assets - debt.\n" +
+                "Asset values remain fixed at purchase price.",
+                assetValue(), b.debt,
+                b.savings+assetValue()-b.debt,
+                b.income,b.expenses,b.cashFlow()));
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            style(alert);
+            alert.setTitle("NET WORTH");
+            alert.setHeaderText("YOUR FINANCIAL BREAKDOWN");
+            alert.setContentText(text.toString());
+            alert.showAndWait();
+        } catch (IllegalArgumentException ex) {
+            message.setText(ex.getMessage());
+        }
+    }
     private final java.util.ArrayDeque<Decision> history = new java.util.ArrayDeque<>();
     private static class Decision {
         final String title; final ExpenseProfile before, after;
@@ -215,7 +269,7 @@ public class App extends Application {
         if(b.expenses+0.01<committed+Math.max(0,b.housing-housing) || b.debt+0.01<principal || b.housing+0.01<housing) throw new IllegalArgumentException("Totals must cover active loan payments and balances. Use Quests to pay off a loan.");
         return b;
     }
-    private int gameScore(User u, ExpenseProfile b) { return engine.score(b,health.calculateHealthScore(u)); }
+    private int gameScore(User u, ExpenseProfile b) { return engine.score(b,health.calculateHealthScore(u),assetValue()); }
     private void writeBudget(ExpenseProfile b) {
         income.setText(Double.toString(b.income)); expenses.setText(Double.toString(b.expenses)); savings.setText(Double.toString(b.savings)); debt.setText(Double.toString(b.debt)); rent.setText(Double.toString(b.housing));
     }
@@ -262,7 +316,7 @@ public class App extends Application {
         if(d.showAndWait().orElse(ButtonType.CLOSE)==undo && !history.isEmpty()) {
             try { ExpenseProfile current=budget(); Decision last=history.peek();
                 ExpenseProfile restored=engine.undo(current,last.before,last.after);
-                history.pop(); completed.remove(last.title); writeBudget(restored); updateDashboard();
+                history.pop(); completed.remove(last.title); ownedAssets.remove(last.title); writeBudget(restored); updateDashboard();
             } catch(IllegalArgumentException ex){message.setText(ex.getMessage());}
         }
     }
@@ -296,38 +350,201 @@ public class App extends Application {
             double readiness=physical?health.calculateHealthScore(u):engine.readiness(b,g);
             ExpenseProfile after=engine.apply(b,g);
             Alert a=new Alert(Alert.AlertType.CONFIRMATION); style(a);a.setTitle(title);a.setHeaderText(title+String.format("  %.0f%%",readiness));
-            a.setContentText(physical?String.format("BMI: %.2f. Adult reference range 18.5–24.9. Not a complete health assessment.",u.calculateBMI()):String.format("Upfront: $%,.0f%nMonthly expense change: $%,.0f%nNew debt: $%,.0f%nSavings after: $%,.0f%nMonthly cash flow after: $%,.0f%nStatus score: %d → %d%nEmergency reserve target: $%,.0f%n%nYou may proceed even if affordability is low. Negative savings represent a funding shortfall. Readiness is not a probability.",g.upfront,after.expenses-b.expenses,g.principal,after.savings,after.cashFlow(),gameScore(u,b),gameScore(u,after),after.expenses*6));
+            a.setContentText(physical?String.format("BMI: %.2f. Adult reference range 18.5–24.9. Not a complete health assessment.",u.calculateBMI()):String.format("Upfront: $%,.0f%nMonthly expense change: $%,.0f%nNew debt: $%,.0f%nSavings after: $%,.0f%nMonthly cash flow after: $%,.0f%nStatus score: %d → %d%nEmergency reserve target: $%,.0f%n%nYou may proceed even if affordability is low. Negative savings represent a funding shortfall. Readiness is not a probability.",g.upfront,after.expenses-b.expenses,g.principal,after.savings,after.cashFlow(),gameScore(u,b),
+        engine.score(after,health.calculateHealthScore(u),
+            assetValue()+purchaseValue(title)),after.expenses*6));
             ButtonType add=new ButtonType(physical?"COMPLETE GOAL":"ADD TO MY LIFE"); a.getButtonTypes().setAll(add,ButtonType.CANCEL);
-            if(a.showAndWait().orElse(ButtonType.CANCEL)==add && !completed.containsKey(title)) { history.push(new Decision(title,b,after)); completed.put(title,g);writeBudget(after);updateDashboard(); }
+            if(a.showAndWait().orElse(ButtonType.CANCEL)==add && !completed.containsKey(title)) { history.push(new Decision(title,b,after)); completed.put(title,g);
+        ownedAssets.put(title,purchaseValue(title));
+        writeBudget(after);updateDashboard(); }
         } catch(IllegalArgumentException ex) { message.setText(ex.getMessage()); }
     }
     private void simulateFuture() {
         try {
-            ExpenseProfile b=budget(); User u=readUser(); Dialog<ButtonType> d=new Dialog<>();style(d);d.setTitle("SIMULATE FUTURE");
-            TextField m=new TextField("12"), i=new TextField(Double.toString(b.income)), e=new TextField(Double.toString(b.expenses));
-            d.getDialogPane().setContent(new VBox(12,field("Months",m),field("Monthly income ($)",i),field("Monthly expenses ($)",e)));d.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
-            if(d.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;
-            int months=Integer.parseInt(m.getText()); if(months<1 || months>600)throw new IllegalArgumentException("Enter 1–600 months.");
-            ExpenseProfile projected=engine.project(b,number(i),number(e),months,completed.values());
-            if(prepaidChildMonthly>0 && months>=12) {
-                projected=new ExpenseProfile(projected.income,projected.expenses+prepaidChildMonthly,
-                    projected.savings-Math.max(0,months-12)*prepaidChildMonthly,projected.debt,projected.housing);
+            ExpenseProfile b = budget();
+            User u = readUser();
+
+            Dialog<ButtonType> d = new Dialog<>();
+            style(d);
+            d.setTitle("SIMULATE FUTURE");
+
+            TextField m = new TextField("12");
+            TextField i = new TextField(Double.toString(b.income));
+            TextField s = new TextField(Double.toString(b.savings));
+            TextField e = new TextField(Double.toString(b.expenses));
+
+            Label note = new Label(
+                "Enter your future income and target savings. " +
+                "These replace your current values, not add to them. " +
+                "Selected loans are paid off at the end of the timeline.");
+            note.setWrapText(true);
+            note.setMaxWidth(440);
+
+            VBox inputs = new VBox(12, note,
+                field("Months", m),
+                field("Future monthly income ($)", i),
+                field("Target savings ($)", s),
+                field("Monthly expenses ($)", e));
+
+            java.util.Map<String, CheckBox> payoffOptions =
+                new java.util.LinkedHashMap<>();
+
+            completed.forEach((title,g) -> {
+                if (g.principal > 0) {
+                    CheckBox option = new CheckBox(
+                        "Pay off " + title + " at target date");
+                    payoffOptions.put(title, option);
+                    inputs.getChildren().add(option);
+                }
+            });
+
+            d.getDialogPane().setContent(inputs);
+            d.getDialogPane().getButtonTypes()
+                .addAll(ButtonType.OK, ButtonType.CANCEL);
+
+            if (d.showAndWait().orElse(ButtonType.CANCEL)
+                    != ButtonType.OK) return;
+
+            int months = Integer.parseInt(m.getText());
+            if (months < 1 || months > 600)
+                throw new IllegalArgumentException(
+                    "Enter 1-600 months.");
+
+            double target = Double.parseDouble(s.getText());
+
+            ExpenseProfile projected = engine.project(
+                b, number(i), number(e),
+                months, completed.values());
+
+            if (prepaidChildMonthly > 0 && months >= 12) {
+                projected = new ExpenseProfile(
+                    projected.income,
+                    projected.expenses + prepaidChildMonthly,
+                    projected.savings -
+                        Math.max(0,months-12)*prepaidChildMonthly,
+                    projected.debt, projected.housing);
             }
-            int score=gameScore(u,projected); String rank=AffordabilityCalculator.rank(score);
-            StringBuilder text=new StringBuilder(String.format("Savings: $%,.0f%nDebt: $%,.0f%nMonthly cash flow: $%,.0f%nScore: %d → %d%nRank: %s%n%n",projected.savings,projected.debt,projected.cashFlow(),gameScore(u,b),score,rank));
-            final ExpenseProfile future=projected;
-            goals(future).forEach((title,g)->{if(!completed.containsKey(title))text.append(String.format("%s: %.0f%%%n",title,title.equals("HEALTH MILESTONE")?health.calculateHealthScore(u):engine.readiness(future,g)));});
-            text.append("\nOriginal profile unchanged. Constant costs and income; tracked loans amortize, other debt held constant. Prepaid child costs resume after 12 months.");
-            Alert a=new Alert(Alert.AlertType.INFORMATION);style(a);a.setHeaderText("FUTURE STATUS");PlayerAvatar v=new PlayerAvatar();v.update(rank,tone());Label l=new Label(text.toString());l.setWrapText(true);l.setMaxWidth(440);a.getDialogPane().setContent(new HBox(12,v,l));a.showAndWait();
-        } catch(IllegalArgumentException ex){message.setText(ex.getMessage());}
+
+            double estimatedSavings = projected.savings;
+
+            ExpenseProfile future = new ExpenseProfile(
+                projected.income, projected.expenses,
+                target, projected.debt, projected.housing);
+
+            StringBuilder payoffReport = new StringBuilder();
+
+            for (String title : payoffOptions.keySet()) {
+                if (!payoffOptions.get(title).isSelected()) continue;
+
+                AffordabilityCalculator.Goal g = completed.get(title);
+
+                double balance = g.principal;
+
+                for (int month=0; month<months; month++) {
+                    balance = Math.max(0,
+                        balance + balance*g.rate/1200 - g.payment);
+                }
+
+                if (balance < 0.01) {
+                    payoffReport.append(title)
+                        .append(": already paid by target date.\n");
+                    continue;
+                }
+
+                if (future.savings < balance) {
+                    payoffReport.append(String.format(
+                        "%s: need $%,.0f more to pay off.%n",
+                        title, balance-future.savings));
+                    continue;
+                }
+
+                AffordabilityCalculator.Goal remaining =
+                    new AffordabilityCalculator.Goal(
+                        g.upfront,g.payment,g.running,balance,
+                        g.rate,Math.max(1,g.months-months),
+                        g.replacesHousing);
+
+                future = engine.payoff(future,remaining);
+
+                payoffReport.append(String.format(
+                    "%s: paid off $%,.0f%n",title,balance));
+            }
+
+            int score = gameScore(u,future);
+            String rank = AffordabilityCalculator.rank(score);
+
+            StringBuilder text = new StringBuilder(String.format(
+                "FUTURE STATUS - %d MONTHS%n%n" +
+                "Monthly income: $%,.0f%n" +
+                "Estimated savings from cash flow: $%,.0f%n" +
+                "Your savings target: $%,.0f%n" +
+                "Extra savings needed: $%,.0f%n" +
+                "Savings after selected payoffs: $%,.0f%n" +
+                "Remaining debt: $%,.0f%n" +
+                "Owned assets: $%,.0f%n" +
+                "Net worth: $%,.0f%n" +
+                "Monthly expenses: $%,.0f%n" +
+                "Monthly cash flow: $%,.0f%n%n" +
+                "Score: %d -> %d%nRank: %s%n%n",
+                months,future.income,estimatedSavings,target,
+                Math.max(0,target-estimatedSavings),
+                future.savings,future.debt,assetValue(),
+                future.savings+assetValue()-future.debt,
+                future.expenses,future.cashFlow(),
+                gameScore(u,b),score,rank));
+
+            text.append(payoffReport);
+            text.append("\nFUTURE QUEST READINESS\n");
+
+            final ExpenseProfile result = future;
+
+            goals(result).forEach((title,g) -> {
+                if (!completed.containsKey(title)) {
+                    text.append(String.format("%s: %.0f%%%n",
+                        title,title.equals("HEALTH MILESTONE")
+                        ? health.calculateHealthScore(u)
+                        : engine.readiness(result,g)));
+                }
+            });
+
+            text.append(
+                "\nHypothetical scenario only. " +
+                "Original player unchanged. " +
+                "Asset values remain constant.");
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            style(alert);
+            alert.setHeaderText("FUTURE STATUS");
+
+            PlayerAvatar v = new PlayerAvatar();
+            v.update(rank,tone());
+
+            Label output = new Label(text.toString());
+            output.setWrapText(true);
+            output.setMaxWidth(440);
+
+            ScrollPane details = new ScrollPane(output);
+            details.setFitToWidth(true);
+            details.setPrefViewportHeight(440);
+            details.setPrefViewportWidth(440);
+
+            alert.getDialogPane().setContent(
+                new HBox(12,v,details));
+
+            alert.showAndWait();
+
+        } catch (IllegalArgumentException ex) {
+            message.setText(ex.getMessage());
+        }
     }
+
     private boolean updateDashboard() {
         try {
             User u=readUser(); ExpenseProfile b=budget(); java.util.Map<String,AffordabilityCalculator.Goal> g=goals(b);
             int score=gameScore(u,b);String standing=AffordabilityCalculator.rank(score);
             scoreLabel.setText(score+" / 1000");statusBar.setProgress(score/1000.0);animateRing(score/1000.0);
             levelNumber.setText(String.format("%02d",PlayerAvatar.level(standing)));rankLabel.setText(standing);avatar.update(standing,tone());playerLabel.setText(u.getName().toUpperCase(java.util.Locale.ROOT));
-            metrics[0].setText(String.format("$%,.0f",b.savings));metrics[1].setText(String.format("$%,.0f",b.debt));metrics[2].setText(String.format("$%,.0f/mo",b.income));metrics[3].setText(String.format("$%,.0f",b.savings-b.debt));
+            metrics[0].setText(String.format("$%,.0f",b.savings));metrics[1].setText(String.format("$%,.0f",b.debt));metrics[2].setText(String.format("$%,.0f/mo",b.income));metrics[3].setText(String.format("$%,.0f",b.savings+assetValue()-b.debt));
             cashFlow.setText(String.format("EXPENSES  $%,.0f/mo     CASH FLOW  $%,.0f/mo",b.expenses,b.cashFlow()));
             quests.getChildren().clear();questTotal=0;
             g.forEach((title,goal)->{if(!completed.containsKey(title))addQuest(title,title.equals("HEALTH MILESTONE")?health.calculateHealthScore(u):engine.readiness(b,goal),"");});
