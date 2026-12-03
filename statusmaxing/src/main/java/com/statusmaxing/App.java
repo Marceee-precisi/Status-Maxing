@@ -21,6 +21,8 @@ public class App extends Application {
     private final TextField debt = new TextField("2000");
     private final TextField housePrice = new TextField("400000");
     private final TextField houseRate = new TextField("6.5");
+    private final TextField houseDown = new TextField("20");
+    private final TextField carDown = new TextField("20");
     private final TextField carPrice = new TextField("30000");
     private final TextField carRate = new TextField("7");
     private final TextField weddingBudget = new TextField("34200");
@@ -63,14 +65,14 @@ public class App extends Application {
             field("Total debt ($)", debt), field("Total expenses ($)", expenses), field("Housing included ($)", rent), new HBox(12, new Label("Skin tone"), skin));
     }
     private void edit(boolean settings) {
-        TextField[] fields = settings ? new TextField[]{housePrice,houseRate,carPrice,carRate,weddingBudget,childBudget}
+        TextField[] fields = settings ? new TextField[]{housePrice,houseRate,houseDown,carPrice,carRate,carDown,weddingBudget,childBudget}
             : new TextField[]{name,age,height,weight,income,savings,debt,expenses,rent};
         String[] previous = new String[fields.length];
         for(int i=0;i<fields.length;i++) previous[i]=fields[i].getText();
         String previousTone=skin.getValue();
         Dialog<ButtonType> dialog=new Dialog<>(); style(dialog);
         dialog.setTitle(settings ? "QUEST SETTINGS" : "EDIT PLAYER");
-        VBox content=settings ? new VBox(8, field("House price ($)",housePrice),field("Mortgage rate (%)",houseRate),field("Car price ($)",carPrice),field("Car loan rate (%)",carRate),field("Wedding budget ($)",weddingBudget),field("Annual child cost ($)",childBudget)) : profileFields();
+        VBox content=settings ? new VBox(8, field("House price ($)",housePrice),field("Mortgage rate (%)",houseRate),field("House down payment (%)",houseDown),field("Car price ($)",carPrice),field("Car loan rate (%)",carRate),field("Car down payment (%)",carDown),field("Wedding budget ($)",weddingBudget),field("Annual child cost ($)",childBudget)) : profileFields();
         if(!settings && !completed.isEmpty()) { Label note=new Label("Edit total monthly expenses including active loan payments. Other living costs can increase or decrease. Housing is included in expenses."); note.setWrapText(true); note.setMaxWidth(420); content.getChildren().add(note); }
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
@@ -275,9 +277,17 @@ public class App extends Application {
     }
     private java.util.LinkedHashMap<String,AffordabilityCalculator.Goal> goals(ExpenseProfile b) {
         java.util.LinkedHashMap<String,AffordabilityCalculator.Goal> g=new java.util.LinkedHashMap<>();
-        double hp=number(housePrice), cp=number(carPrice), hl=hp*.8, cl=cp*.8;
-        g.put("HOME OWNERSHIP",new AffordabilityCalculator.Goal(hp*.23,loans.calculateMonthlyPayment(hl,number(houseRate),360),hp*.018/12,hl,number(houseRate),360,true));
-        g.put("DREAM CAR",new AffordabilityCalculator.Goal(cp*.2,loans.calculateMonthlyPayment(cl,number(carRate),60),350,cl,number(carRate),60,false));
+        double hp=number(housePrice), cp=number(carPrice);
+        double hd=number(houseDown)/100;
+        double cd=number(carDown)/100;
+
+        if(hd>1 || cd>1)
+            throw new IllegalArgumentException(
+                "Down payments must be between 0 and 100 percent.");
+
+        double hl=hp*(1-hd), cl=cp*(1-cd);
+        g.put("HOME OWNERSHIP",new AffordabilityCalculator.Goal(hp*(hd+.03),hl==0?0:loans.calculateMonthlyPayment(hl,number(houseRate),360),hp*.018/12,hl,number(houseRate),360,true));
+        g.put("DREAM CAR",new AffordabilityCalculator.Goal(cp*cd,cl==0?0:loans.calculateMonthlyPayment(cl,number(carRate),60),350,cl,number(carRate),60,false));
         g.put("MARRIAGE",new AffordabilityCalculator.Goal(number(weddingBudget),0,0,0,0,0,false));
         g.put("START A FAMILY",new AffordabilityCalculator.Goal(number(childBudget)/4,0,number(childBudget)/12,0,0,0,false));
         g.put("HEALTH MILESTONE",new AffordabilityCalculator.Goal(0,0,0,0,0,0,false)); return g;
