@@ -35,9 +35,13 @@ public final class AffordabilityCalculator {
         return new ExpenseProfile(b.income,b.expenses-monthly,b.savings-12*monthly,b.debt,b.housing);
     }
     public int score(ExpenseProfile b, double health) {
+        return score(b, health, 0);
+    }
+
+    public int score(ExpenseProfile b, double health, double assets) {
         double cashFlow = b.income - b.expenses;
         double projectedSavings = b.savings + 12 * cashFlow;
-        double projectedNetWorth = projectedSavings - b.debt;
+        double projectedNetWorth = projectedSavings + assets - b.debt;
 
         double wealthPoints = 400 * clamp(projectedNetWorth / 250000);
         double securityPoints = 250 * clamp(
@@ -54,7 +58,7 @@ public final class AffordabilityCalculator {
         int rawScore = (int) Math.round(wealthPoints + securityPoints
             + flowPoints + debtPoints + healthPoints);
 
-        double netWorth = b.savings - b.debt;
+        double netWorth = b.savings + assets - b.debt;
 
         int cap = netWorth < 2000 ? 199 :
                   netWorth < 15000 ? 399 :
