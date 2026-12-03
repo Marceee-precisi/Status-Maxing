@@ -16,7 +16,7 @@ public final class AffordabilityCalculator {
         double target=g.upfront+6*cost;
         double cash=target==0?1:clamp(b.savings/target);
         double flow=b.income==0?(cost==0?1:0):clamp((b.income-cost)/(b.income*.2));
-        return 100*Math.min(cash,flow);
+        return 100*(0.4*cash+0.6*flow);
     }
     public ExpenseProfile apply(ExpenseProfile b,Goal g){
         double monthly=g.payment+g.running;
@@ -29,8 +29,12 @@ public final class AffordabilityCalculator {
         double wealth=clamp((b.savings-b.debt)/250000);
         int raw=(int)Math.round(200*reserve+200*flow+150*debt+150*clamp(health/100)+300*wealth);
         double net=b.savings-b.debt;
-        int cap=net<0||b.cashFlow()<0?199:net<2000?199:net<10000?399:net<100000||b.cashFlow()<2000?599:net<250000||b.cashFlow()<5000||b.savings<6*b.expenses?799:1000;
-        return Math.min(raw,cap);
+        // A deficit reduces points according to the share of savings lost in a year.
+        double deficit=Math.max(0,-b.cashFlow());
+        int penalty=(int)Math.round(100*clamp(12*deficit/Math.max(1,b.savings)));
+        int cap=net<2000?199:net<15000?399:net<100000||b.cashFlow()<2000?599:
+                net<250000||b.cashFlow()<5000||b.income*12<100000||b.savings<6*b.expenses?799:1000;
+        return Math.max(0,Math.min(raw-penalty,cap));
     }
     public static String rank(int score){return score<200?"BROKE NPC":score<400?"SIDE QUEST":score<600?"GRINDING":score<800?"HIGH ROLLER":"FINAL BOSS";}
     /** Reverses only the financial changes caused by a decision. */
