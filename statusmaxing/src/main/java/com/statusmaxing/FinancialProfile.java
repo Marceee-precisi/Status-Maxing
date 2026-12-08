@@ -10,6 +10,10 @@ public class FinancialProfile {
 
     /**
      * Creates a financial profile with nonnegative monetary values.
+     
+     * @param monthlyIncome monthly income
+     * @param savings available savings
+     * @param totalDebt outstanding debt
      */
     public FinancialProfile(double monthlyIncome, double savings, double totalDebt) {
         if (monthlyIncome < 0 || savings < 0 || totalDebt < 0) {
@@ -61,10 +65,18 @@ public class FinancialProfile {
         return savings >= cost;
     }
 
+    /**
+     * Returns the monthly income.
+     * @return monthly income
+     */
     public double getMonthlyIncome() {
         return monthlyIncome;
     }
 
+    /**
+     * Updates the monthly income.
+     * @param monthlyIncome monthly income
+     */
     public void setMonthlyIncome(double monthlyIncome) {
         if (monthlyIncome < 0) {
             throw new IllegalArgumentException("Monthly income cannot be negative.");
@@ -72,10 +84,18 @@ public class FinancialProfile {
         this.monthlyIncome = monthlyIncome;
     }
 
+    /**
+     * Returns the savings.
+     * @return savings
+     */
     public double getSavings() {
         return savings;
     }
 
+    /**
+     * Updates the savings.
+     * @param savings available savings
+     */
     public void setSavings(double savings) {
         if (savings < 0) {
             throw new IllegalArgumentException("Savings cannot be negative.");
@@ -83,10 +103,18 @@ public class FinancialProfile {
         this.savings = savings;
     }
 
+    /**
+     * Returns the total debt.
+     * @return total debt
+     */
     public double getTotalDebt() {
         return totalDebt;
     }
 
+    /**
+     * Updates the total debt.
+     * @param totalDebt outstanding debt
+     */
     public void setTotalDebt(double totalDebt) {
         if (totalDebt < 0) {
             throw new IllegalArgumentException("Total debt cannot be negative.");

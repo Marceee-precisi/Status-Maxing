@@ -4,6 +4,9 @@ package com.statusmaxing;
  * Calculates gamified status scores and financial goal readiness.
  */
 public class ScoreCalculator {
+    /** Creates the status score calculator. */
+    public ScoreCalculator() {}
+
 
     /**
      * Calculates a game score between zero and one thousand.
