@@ -10,6 +10,10 @@ public class GoalItem {
 
     /**
      * Creates a goal with a name, target cost, and timeline.
+     
+     * @param goalName name of the goal
+     * @param targetCost target monetary cost
+     * @param targetTimelineMonths target timeline in months
      */
     public GoalItem(String goalName, double targetCost, int targetTimelineMonths) {
         if (targetCost < 0) {
@@ -23,14 +27,26 @@ public class GoalItem {
         this.targetTimelineMonths = targetTimelineMonths;
     }
 
+    /**
+     * Returns the goal name.
+     * @return goal name
+     */
     public String getGoalName() {
         return goalName;
     }
 
+    /**
+     * Returns the target cost.
+     * @return target cost
+     */
     public double getTargetCost() {
         return targetCost;
     }
 
+    /**
+     * Returns the target timeline months.
+     * @return target timeline months
+     */
     public int getTargetTimelineMonths() {
         return targetTimelineMonths;
     }

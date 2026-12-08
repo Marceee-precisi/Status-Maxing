@@ -5,6 +5,9 @@ package com.statusmaxing;
  * BMI-based game scores.
  */
 public class HealthGoalCalculator {
+    /** Creates the BMI-based game health calculator. */
+    public HealthGoalCalculator() {}
+
 
     private static final double MIN_BMI = 18.5;
     private static final double MAX_BMI = 24.9;
@@ -12,6 +15,9 @@ public class HealthGoalCalculator {
 
     /**
      * Calculates the lower reference weight in pounds.
+     
+     * @param heightInches height in inches
+     * @return reference weight in pounds
      */
     public double calculateMinimumHealthyWeight(double heightInches) {
         validateHeight(heightInches);
@@ -21,6 +27,9 @@ public class HealthGoalCalculator {
 
     /**
      * Calculates the upper reference weight in pounds.
+     
+     * @param heightInches height in inches
+     * @return reference weight in pounds
      */
     public double calculateMaximumHealthyWeight(double heightInches) {
         validateHeight(heightInches);
@@ -30,6 +39,9 @@ public class HealthGoalCalculator {
 
     /**
      * Checks whether BMI is within the reference range.
+     
+     * @param bmi body mass index
+     * @return true if BMI is within the reference range
      */
     public boolean isHealthyBMI(double bmi) {
         validateBMI(bmi);
@@ -39,6 +51,9 @@ public class HealthGoalCalculator {
 
     /**
      * Calculates the distance from the reference BMI range.
+     
+     * @param bmi body mass index
+     * @return nonnegative BMI distance
      */
     public double calculateBMIDistance(double bmi) {
         validateBMI(bmi);
@@ -56,6 +71,9 @@ public class HealthGoalCalculator {
 
     /**
      * Calculates a custom game score from zero to 100.
+     
+     * @param bmi body mass index
+     * @return game health score from zero to 100
      */
     public double calculateHealthScore(double bmi) {
         double distance = calculateBMIDistance(bmi);
@@ -65,6 +83,9 @@ public class HealthGoalCalculator {
 
     /**
      * Calculates the game score for an adult user.
+     
+     * @param user player profile
+     * @return game health score from zero to 100
      */
     public double calculateHealthScore(User user) {
         if (user == null || user.getAge() < 20) {

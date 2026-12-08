@@ -5,9 +5,16 @@ package com.statusmaxing;
  * and raising children.
  */
 public class LifeGoalCalculator {
+    /** Creates the life milestone calculator. */
+    public LifeGoalCalculator() {}
+
 
     /**
      * Calculates wedding savings progress as a percentage.
+     
+     * @param savings available savings
+     * @param weddingCost estimated wedding cost
+     * @return readiness percentage
      */
     public double calculateWeddingReadiness(double savings,
                                             double weddingCost) {
@@ -16,6 +23,9 @@ public class LifeGoalCalculator {
 
     /**
      * Calculates the annual cost of raising a child.
+     
+     * @param monthlyCost monthly child-related cost
+     * @return annual cost
      */
     public double calculateAnnualChildCost(double monthlyCost) {
         validateAmount(monthlyCost);
@@ -24,6 +34,9 @@ public class LifeGoalCalculator {
 
     /**
      * Calculates monthly child-related expenses.
+     
+     * @param annualCost annual child-related cost
+     * @return monthly cost
      */
     public double calculateMonthlyChildCost(double annualCost) {
         validateAmount(annualCost);
@@ -32,6 +45,10 @@ public class LifeGoalCalculator {
 
     /**
      * Calculates savings progress toward a child expense goal.
+     
+     * @param savings available savings
+     * @param annualCost annual child-related cost
+     * @return readiness percentage
      */
     public double calculateChildReadiness(double savings,
                                           double annualCost) {
@@ -40,6 +57,10 @@ public class LifeGoalCalculator {
 
     /**
      * Calculates the remaining amount needed for a goal.
+     
+     * @param savings available savings
+     * @param targetCost target monetary cost
+     * @return remaining monetary cost
      */
     public double calculateRemainingCost(double savings,
                                          double targetCost) {
@@ -51,6 +72,11 @@ public class LifeGoalCalculator {
 
     /**
      * Estimates the number of months required to fund a goal.
+     
+     * @param savings available savings
+     * @param targetCost target monetary cost
+     * @param monthlyContribution monthly savings contribution
+     * @return months required, or positive infinity if no contribution is made
      */
     public double calculateMonthsToGoal(double savings,
                                         double targetCost,

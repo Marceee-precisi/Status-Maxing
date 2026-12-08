@@ -4,6 +4,9 @@ package com.statusmaxing;
  * Demonstrates the core StatusMaxing calculations.
  */
 public class Main {
+    /** Creates the console demonstration entry point. */
+    public Main() {}
+
     /**
      * Runs the console demonstration.
      * @param args command-line arguments

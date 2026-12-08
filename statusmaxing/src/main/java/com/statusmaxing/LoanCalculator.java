@@ -5,9 +5,16 @@ package com.statusmaxing;
  * for house and car purchases.
  */
 public class LoanCalculator {
+    /** Creates the loan financing calculator. */
+    public LoanCalculator() {}
+
 
     /**
      * Calculates the required down payment.
+     
+     * @param price purchase price
+     * @param percent down payment percentage
+     * @return down payment amount
      */
     public double calculateDownPayment(double price, double percent) {
         if (!Double.isFinite(price) || !Double.isFinite(percent)
@@ -20,6 +27,10 @@ public class LoanCalculator {
 
     /**
      * Calculates the amount that needs to be financed.
+     
+     * @param price purchase price
+     * @param percent down payment percentage
+     * @return loan principal
      */
     public double calculateLoanAmount(double price, double percent) {
         return price - calculateDownPayment(price, percent);
@@ -27,6 +38,11 @@ public class LoanCalculator {
 
     /**
      * Calculates the monthly payment for a fixed-rate loan.
+     
+     * @param principal outstanding loan principal
+     * @param annualRate annual interest rate as a percentage
+     * @param months duration in months
+     * @return monthly loan payment
      */
     public double calculateMonthlyPayment(double principal,
                                           double annualRate,
@@ -48,6 +64,11 @@ public class LoanCalculator {
 
     /**
      * Calculates the total interest paid over the loan.
+     
+     * @param principal outstanding loan principal
+     * @param annualRate annual interest rate as a percentage
+     * @param months duration in months
+     * @return total interest amount
      */
     public double calculateTotalInterest(double principal,
                                          double annualRate,
@@ -60,6 +81,10 @@ public class LoanCalculator {
 
     /**
      * Calculates savings progress as a percentage.
+     
+     * @param savings available savings
+     * @param target target savings amount
+     * @return progress percentage from zero to 100
      */
     public double calculateSavingsProgress(double savings,
                                            double target) {

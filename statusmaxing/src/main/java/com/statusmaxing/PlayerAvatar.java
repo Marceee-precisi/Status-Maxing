@@ -15,8 +15,21 @@ public class PlayerAvatar extends Canvas {
         private long start;
         @Override public void handle(long now){if(start==0)start=now; elapsed=(now-start)/1e9;draw();}
     };
+    /**
+     * Creates the character canvas and loads rank artwork.
+     */
     public PlayerAvatar(){super(300,240); for(int i=0;i<5;i++)art[i]=new Image(getClass().getResourceAsStream(i==2?"/grinding.png":"/rank"+(i+1)+".png"));sceneProperty().addListener((o,a,b)->animate());draw();}
+    /**
+     * Converts a character rank into its numeric level.
+     * @param standing player rank name
+     * @return character level from one to five
+     */
     public static int level(String standing){switch(standing){case "BROKE NPC":return 1;case "SIDE QUEST":return 2;case "GRINDING":return 3;case "HIGH ROLLER":return 4;case "FINAL BOSS":return 5;default:throw new IllegalArgumentException("Unknown rank");}}
+    /**
+     * Updates character artwork, skin tone and animation.
+     * @param standing player rank name
+     * @param tone selected skin tone color
+     */
     public void update(String standing,String tone){rank=level(standing);skin=tone;portrait=tinted(art[rank-1]);draw();animate();}
     private Image tinted(Image source) {
         if (skin.equals("#b98258")) return source;

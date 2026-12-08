@@ -10,6 +10,9 @@ import javafx.stage.Stage;
  * Main graphical application for StatusMaxing.
  */
 public class App extends Application {
+    /** Creates the StatusMaxing JavaFX application. */
+    public App() {}
+
     private final TextField name = new TextField("Player");
     private final TextField age = new TextField("24");
     private final TextField height = new TextField("70");
@@ -139,6 +142,10 @@ public class App extends Application {
         Button b=new Button(text,glyph(path)); b.setContentDisplay(ContentDisplay.TOP);
         b.setOnAction(e->run.run()); b.setMaxWidth(Double.MAX_VALUE); return b;
     }
+    /**
+     * Initializes and displays the JavaFX application.
+     * @param stage primary JavaFX stage
+     */
     @Override
     public void start(Stage stage) {
         this.stage=stage;
